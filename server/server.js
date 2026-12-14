@@ -19,28 +19,38 @@ import productRoutes from "./routes/productRoutes.js";
 import orderRouter from "./routes/orderRoutes.js";
 import couponRouter from "./routes/couponRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
-import { adminNotificationRouts,
-        userNotificationRoutes,
- } from "./routes/notificationRoutes.js";
- import passwordResetRoutes from "./routes/passwordResetRoutes.js";
+
+import {
+    adminNotificationRouts,
+    userNotificationRoutes,
+} from "./routes/notificationRoutes.js";
+
+import passwordResetRoutes from "./routes/passwordResetRoutes.js";
 
 const app = express();
 
-// Resolve backend directory
+// =====================================
+// BACKEND DIRECTORY & ENVIRONMENT
+// =====================================
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Load environment variables first
+dotenv.config({
+    path: path.join(__dirname, ".env"),
+});
+
+// Remove empty environment variables
 for (const key of ["JWT_SECRET", "USER_JWT_SECRET"]) {
     if (!process.env[key]?.trim()) {
         delete process.env[key];
     }
 }
 
-dotenv.config({ path: path.join(__dirname, ".env") });
-
-// ==============================
+// =====================================
 // SECURITY MIDDLEWARE
-// ==============================
+// =====================================
 
 app.use(
     helmet({
@@ -50,47 +60,74 @@ app.use(
     })
 );
 
-// ==============================
+// =====================================
 // CORS CONFIGURATION
-// ==============================
+// =====================================
+
+const allowedOrigins = [
+    // Local user frontend
+    "http://localhost:5173",
+
+    // Local admin frontend
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:5176",
+
+    // Deployed user frontend
+    "https://shopora-user-p23z1tydx-prit23.vercel.app",
+
+    // Deployed frontend URLs from Render environment
+    process.env.CLIENT_URL,
+    process.env.ADMIN_URL,
+].filter(Boolean);
 
 app.use(
     cors({
-        origin: [
-            process.env.CLIENT_URL || "http://localhost:5173",
-            process.env.ADMIN_URL || "http://localhost:5174",
-            "http://localhost:5175",
-            "http://localhost:5176",
-        ],
+        origin: (origin, callback) => {
+            // Allow requests without an Origin header
+            if (!origin) {
+                return callback(null, true);
+            }
+
+            if (allowedOrigins.includes(origin)) {
+                return callback(null, true);
+            }
+
+            console.log("Blocked CORS origin:", origin);
+
+            return callback(new Error("Not allowed by CORS"));
+        },
         credentials: true,
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Content-Type", "Authorization"],
     })
 );
 
-// ==============================
+// =====================================
 // BODY PARSER
-// ==============================
+// =====================================
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ==============================
+// =====================================
 // COOKIE PARSER
-// ==============================
+// =====================================
 
 app.use(cookieParser());
 
-// ==============================
+// =====================================
 // STATIC UPLOADS
-// ==============================
+// =====================================
 
 app.use(
     "/uploads",
     express.static(path.join(__dirname, "uploads"))
 );
 
-// ==============================
+// =====================================
 // RATE LIMITERS
-// ==============================
+// =====================================
 
 // Admin Login Rate Limiter
 const adminLoginLimiter = rateLimit({
@@ -117,9 +154,9 @@ const userAuthLimiter = rateLimit({
     },
 });
 
-// ==============================
+// =====================================
 // API TEST ROUTE
-// ==============================
+// =====================================
 
 app.get("/", (req, res) => {
     res.json({
@@ -128,9 +165,9 @@ app.get("/", (req, res) => {
     });
 });
 
-// ==============================
+// =====================================
 // USER AUTHENTICATION ROUTES
-// ==============================
+// =====================================
 
 app.use(
     "/api/auth",
@@ -146,11 +183,12 @@ app.use(
     },
     userAuthRoutes
 );
+
 app.use("/api/auth", passwordResetRoutes);
 
-// ==============================
+// =====================================
 // ADMIN AUTHENTICATION ROUTES
-// ==============================
+// =====================================
 
 app.use(
     "/api/admin/auth",
@@ -164,35 +202,44 @@ app.use(
     adminAuthRoutes
 );
 
-// ==============================
+// =====================================
 // PRODUCT ROUTES
-// ==============================
+// =====================================
 
 app.use("/api/products", productRoutes);
 
-// ==============================
+// =====================================
 // ORDER ROUTES
-// ==============================
+// =====================================
 
 app.use("/api/orders", orderRouter);
 
 app.use("/api/returns", returnRoutes);
 
-// ==============================
+// =====================================
 // USER MANAGEMENT ROUTES
-// ==============================
+// =====================================
 
 app.use("/api/users", userRoutes);
 
 app.use("/api/coupons", couponRouter);
 
+// =====================================
+// NOTIFICATION ROUTES
+// =====================================
+
 app.use("/api/admin/notifications", adminNotificationRouts);
 app.use("/api/user/notifications", userNotificationRoutes);
+
+// =====================================
+// REVIEW ROUTES
+// =====================================
+
 app.use("/api/reviews", reviewRoutes);
 
-// ==============================
+// =====================================
 // HEALTH CHECK
-// ==============================
+// =====================================
 
 app.get("/api/health", (req, res) => {
     res.json({
@@ -201,9 +248,9 @@ app.get("/api/health", (req, res) => {
     });
 });
 
-// ==============================
+// =====================================
 // 404 API FALLBACK
-// ==============================
+// =====================================
 
 app.use("/api", (req, res) => {
     res.status(404).json({
@@ -212,9 +259,9 @@ app.use("/api", (req, res) => {
     });
 });
 
-// ==============================
+// =====================================
 // GLOBAL ERROR HANDLER
-// ==============================
+// =====================================
 
 app.use((error, req, res, next) => {
     console.error("Server Error:", error);
@@ -225,36 +272,37 @@ app.use((error, req, res, next) => {
     });
 });
 
-// ==============================
+// =====================================
 // START SERVER
-// ==============================
+// =====================================
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
     try {
         if (!process.env.JWT_SECRET) {
-            throw new Error("JWT_SECRET is missing in .env");
+            throw new Error("JWT_SECRET is missing in environment variables");
         }
 
         if (!process.env.USER_JWT_SECRET) {
-            throw new Error("USER_JWT_SECRET is missing in .env");
+            throw new Error("USER_JWT_SECRET is missing in environment variables");
         }
 
         await connectDB();
 
-        app.listen(PORT, () => {
+        app.listen(PORT, "0.0.0.0", () => {
             console.log("-----------------------------------");
             console.log("Shopora API started successfully");
-            console.log(`Server: http://localhost:${PORT}`);
-            console.log(`User: ${process.env.CLIENT_URL}`);
-            console.log(`Admin: ${process.env.ADMIN_URL}`);
+            console.log(`Port: ${PORT}`);
+            console.log(`User URL: ${process.env.CLIENT_URL}`);
+            console.log(`Admin URL: ${process.env.ADMIN_URL}`);
             console.log("-----------------------------------");
             console.log("User Auth: /api/auth");
             console.log("Admin Auth: /api/admin/auth");
             console.log("Products: /api/products");
             console.log("Orders: /api/orders");
             console.log("Customers: /api/users/customers");
+            console.log("Reviews: /api/reviews");
             console.log("Uploads: /uploads");
             console.log("-----------------------------------");
         });
