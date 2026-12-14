@@ -1,33 +1,41 @@
-import { createContext, useContext, useEffect, useState } from "react";
+
+import {
+    createContext,
+    useContext,
+    useEffect,
+    useState,
+} from "react";
 
 import API from "../services/api";
 
 const AdminAuthContext = createContext(null);
 
-export const AdminAuthProvider = ({children}) => {
+export const AdminAuthProvider = ({ children }) => {
     const [admin, setAdmin] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    // =====================================
+    // CHECK ADMIN SESSION
+    // =====================================
+
     useEffect(() => {
         const checkAdmin = async () => {
-            const hasAdminSession = localStorage.getItem("shopora_admin_session") === "true";
-
-            if (!hasAdminSession) {
-                setAdmin(null);
-                setLoading(false);
-                return;
-            }
-
             try {
                 const response = await API.get("/admin/auth/me");
 
-                setAdmin(response.data.admin);
-            }
-            catch (error) {
-                localStorage.removeItem("shopora_admin_session");
+                if (response.data?.success && response.data?.admin) {
+                    setAdmin(response.data.admin);
+                } else {
+                    setAdmin(null);
+                }
+            } catch (error) {
+                console.error(
+                    "Admin session check failed:",
+                    error.response?.data || error.message
+                );
+
                 setAdmin(null);
-            }
-            finally {
+            } finally {
                 setLoading(false);
             }
         };
@@ -35,25 +43,47 @@ export const AdminAuthProvider = ({children}) => {
         checkAdmin();
     }, []);
 
+    // =====================================
+    // ADMIN LOGIN
+    // =====================================
 
     const login = async (formData) => {
-        const response = await API.post(
-            "/admin/auth/login",
-            formData
-        );
+        try {
+            const response = await API.post(
+                "/admin/auth/login",
+                formData
+            );
 
-        localStorage.setItem("shopora_admin_session", "true");
-        setAdmin(response.data.admin);
+            if (!response.data?.admin) {
+                throw new Error("Admin details not received from server");
+            }
 
-        return response.data;
+            setAdmin(response.data.admin);
+
+            return response.data;
+        } catch (error) {
+            console.error(
+                "Admin login failed:",
+                error.response?.data || error.message
+            );
+
+            throw error;
+        }
     };
+
+    // =====================================
+    // ADMIN LOGOUT
+    // =====================================
 
     const logout = async () => {
         try {
             await API.post("/admin/auth/logout");
-        }
-        finally {
-            localStorage.removeItem("shopora_admin_session");
+        } catch (error) {
+            console.error(
+                "Admin logout failed:",
+                error.response?.data || error.message
+            );
+        } finally {
             setAdmin(null);
         }
     };
@@ -73,11 +103,15 @@ export const AdminAuthProvider = ({children}) => {
     );
 };
 
+// =====================================
+// CUSTOM HOOK
+// =====================================
+
 export const useAdminAuth = () => {
     const context = useContext(AdminAuthContext);
 
-    if(!context) {
-        throw new Error (
+    if (!context) {
+        throw new Error(
             "useAdminAuth must be used inside AdminAuthProvider"
         );
     }
