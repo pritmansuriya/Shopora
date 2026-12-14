@@ -1,0 +1,261 @@
+
+import express from "express";
+import dotenv from "dotenv";
+import cors from "cors";
+import cookieParser from "cookie-parser";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
+import path from "path";
+import { fileURLToPath } from "url";
+
+import connectDB from "./config/db.js";
+
+// Routes
+import adminAuthRoutes from "./routes/adminAuthRoutes.js";
+import returnRoutes from "./routes/returnRoutes.js";
+import userAuthRoutes from "./routes/userAuthRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+import productRoutes from "./routes/productRoutes.js";
+import orderRouter from "./routes/orderRoutes.js";
+import couponRouter from "./routes/couponRoutes.js";
+import reviewRoutes from "./routes/reviewRoutes.js";
+import { adminNotificationRouts,
+        userNotificationRoutes,
+ } from "./routes/notificationRoutes.js";
+ import passwordResetRoutes from "./routes/passwordResetRoutes.js";
+
+dotenv.config();
+
+const app = express();
+
+// Resolve backend directory
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// ==============================
+// SECURITY MIDDLEWARE
+// ==============================
+
+app.use(
+    helmet({
+        crossOriginResourcePolicy: {
+            policy: "cross-origin",
+        },
+    })
+);
+
+// ==============================
+// CORS CONFIGURATION
+// ==============================
+
+app.use(
+    cors({
+        origin: [
+            process.env.CLIENT_URL || "http://localhost:5173",
+            process.env.ADMIN_URL || "http://localhost:5174",
+            "http://localhost:5175",
+            "http://localhost:5176",
+        ],
+        credentials: true,
+    })
+);
+
+// ==============================
+// BODY PARSER
+// ==============================
+
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// ==============================
+// COOKIE PARSER
+// ==============================
+
+app.use(cookieParser());
+
+// ==============================
+// STATIC UPLOADS
+// ==============================
+
+app.use(
+    "/uploads",
+    express.static(path.join(__dirname, "uploads"))
+);
+
+// ==============================
+// RATE LIMITERS
+// ==============================
+
+// Admin Login Rate Limiter
+const adminLoginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many admin login attempts. Try again later.",
+    },
+});
+
+// User Authentication Rate Limiter
+const userAuthLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 10,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message:
+            "Too many authentication attempts. Please try again after 1 minute.",
+    },
+});
+
+// ==============================
+// API TEST ROUTE
+// ==============================
+
+app.get("/", (req, res) => {
+    res.json({
+        success: true,
+        message: "Shopora API is running!",
+    });
+});
+
+// ==============================
+// USER AUTHENTICATION ROUTES
+// ==============================
+
+app.use(
+    "/api/auth",
+    (req, res, next) => {
+        if (
+            (req.path === "/login" || req.path === "/register") &&
+            req.method === "POST"
+        ) {
+            return userAuthLimiter(req, res, next);
+        }
+
+        next();
+    },
+    userAuthRoutes
+);
+app.use("/api/auth", passwordResetRoutes);
+
+// ==============================
+// ADMIN AUTHENTICATION ROUTES
+// ==============================
+
+app.use(
+    "/api/admin/auth",
+    (req, res, next) => {
+        if (req.path === "/login" && req.method === "POST") {
+            return adminLoginLimiter(req, res, next);
+        }
+
+        next();
+    },
+    adminAuthRoutes
+);
+
+// ==============================
+// PRODUCT ROUTES
+// ==============================
+
+app.use("/api/products", productRoutes);
+
+// ==============================
+// ORDER ROUTES
+// ==============================
+
+app.use("/api/orders", orderRouter);
+
+app.use("/api/returns", returnRoutes);
+
+// ==============================
+// USER MANAGEMENT ROUTES
+// ==============================
+
+app.use("/api/users", userRoutes);
+
+app.use("/api/coupons", couponRouter);
+
+app.use("/api/admin/notifications", adminNotificationRouts);
+app.use("/api/user/notifications", userNotificationRoutes);
+app.use("/api/reviews", reviewRoutes);
+
+// ==============================
+// HEALTH CHECK
+// ==============================
+
+app.get("/api/health", (req, res) => {
+    res.json({
+        success: true,
+        message: "Shopora backend is running",
+    });
+});
+
+// ==============================
+// 404 API FALLBACK
+// ==============================
+
+app.use("/api", (req, res) => {
+    res.status(404).json({
+        success: false,
+        message: "API route not found",
+    });
+});
+
+// ==============================
+// GLOBAL ERROR HANDLER
+// ==============================
+
+app.use((error, req, res, next) => {
+    console.error("Server Error:", error);
+
+    res.status(error.status || 500).json({
+        success: false,
+        message: error.message || "Internal server error",
+    });
+});
+
+// ==============================
+// START SERVER
+// ==============================
+
+const PORT = process.env.PORT || 5000;
+
+const startServer = async () => {
+    try {
+        if (!process.env.JWT_SECRET) {
+            throw new Error("JWT_SECRET is missing in .env");
+        }
+
+        if (!process.env.USER_JWT_SECRET) {
+            throw new Error("USER_JWT_SECRET is missing in .env");
+        }
+
+        await connectDB();
+
+        app.listen(PORT, () => {
+            console.log("-----------------------------------");
+            console.log("Shopora API started successfully");
+            console.log(`Server: http://localhost:${PORT}`);
+            console.log(`User: ${process.env.CLIENT_URL}`);
+            console.log(`Admin: ${process.env.ADMIN_URL}`);
+            console.log("-----------------------------------");
+            console.log("User Auth: /api/auth");
+            console.log("Admin Auth: /api/admin/auth");
+            console.log("Products: /api/products");
+            console.log("Orders: /api/orders");
+            console.log("Customers: /api/users/customers");
+            console.log("Uploads: /uploads");
+            console.log("-----------------------------------");
+        });
+    } catch (error) {
+        console.error("Server Startup Error:", error.message);
+        process.exit(1);
+    }
+};
+
+startServer();
