@@ -72,6 +72,9 @@ const allowedOrigins = [
     // Production user frontend
     "https://shopora-user-k54cyvksw-prit23.vercel.app",
 
+    // Production admin frontend
+    "https://shopora-admin-delta.vercel.app",
+
     // Production URLs from Render environment
     process.env.CLIENT_URL,
     process.env.ADMIN_URL,
