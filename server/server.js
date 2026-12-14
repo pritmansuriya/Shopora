@@ -27,8 +27,6 @@ import {
 
 import passwordResetRoutes from "./routes/passwordResetRoutes.js";
 
-const app = express();
-
 // =====================================
 // BACKEND DIRECTORY & ENVIRONMENT
 // =====================================
@@ -36,17 +34,15 @@ const app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Load environment variables first
+// Load environment variables
 dotenv.config({
     path: path.join(__dirname, ".env"),
 });
 
-// Remove empty environment variables
-for (const key of ["JWT_SECRET", "USER_JWT_SECRET"]) {
-    if (!process.env[key]?.trim()) {
-        delete process.env[key];
-    }
-}
+const app = express();
+
+// Trust Render reverse proxy
+app.set("trust proxy", 1);
 
 // =====================================
 // SECURITY MIDDLEWARE
@@ -73,35 +69,60 @@ const allowedOrigins = [
     "http://localhost:5175",
     "http://localhost:5176",
 
-    // Deployed user frontend
+    // Production user frontend
     "https://shopora-user-k54cyvksw-prit23.vercel.app",
 
-    // Deployed frontend URLs from Render environment
+    // Production URLs from Render environment
     process.env.CLIENT_URL,
     process.env.ADMIN_URL,
-].filter(Boolean);
+]
+    .filter(Boolean)
+    .map((origin) => origin.trim().replace(/\/+$/, ""));
 
-app.use(
-    cors({
-        origin: (origin, callback) => {
-            // Allow requests without an Origin header
-            if (!origin) {
-                return callback(null, true);
-            }
+console.log("Allowed CORS Origins:", allowedOrigins);
 
-            if (allowedOrigins.includes(origin)) {
-                return callback(null, true);
-            }
+const corsOptions = {
+    origin: (origin, callback) => {
+        // Allow requests without Origin
+        if (!origin) {
+            return callback(null, true);
+        }
 
-            console.log("Blocked CORS origin:", origin);
+        const normalizedOrigin = origin.trim().replace(/\/+$/, "");
 
-            return callback(null, false);
-        },
-        credentials: true,
-        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"],
-    })
-);
+        if (allowedOrigins.includes(normalizedOrigin)) {
+            return callback(null, true);
+        }
+
+        console.error("CORS blocked origin:", origin);
+
+        return callback(
+            new Error(`CORS blocked origin: ${origin}`)
+        );
+    },
+
+    credentials: true,
+
+    methods: [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+    ],
+
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Requested-With",
+    ],
+
+    optionsSuccessStatus: 204,
+};
+
+// Apply CORS before all routes
+app.use(cors(corsOptions));
 
 // =====================================
 // BODY PARSER
@@ -129,7 +150,7 @@ app.use(
 // RATE LIMITERS
 // =====================================
 
-// Admin Login Rate Limiter
+// Admin login rate limiter
 const adminLoginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
@@ -141,7 +162,7 @@ const adminLoginLimiter = rateLimit({
     },
 });
 
-// User Authentication Rate Limiter
+// User authentication rate limiter
 const userAuthLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 10,
@@ -155,13 +176,24 @@ const userAuthLimiter = rateLimit({
 });
 
 // =====================================
-// API TEST ROUTE
+// ROOT ROUTE
 // =====================================
 
 app.get("/", (req, res) => {
     res.json({
         success: true,
         message: "Shopora API is running!",
+    });
+});
+
+// =====================================
+// HEALTH CHECK
+// =====================================
+
+app.get("/api/health", (req, res) => {
+    res.status(200).json({
+        success: true,
+        message: "Shopora backend is running",
     });
 });
 
@@ -229,6 +261,7 @@ app.use("/api/coupons", couponRouter);
 // =====================================
 
 app.use("/api/admin/notifications", adminNotificationRouts);
+
 app.use("/api/user/notifications", userNotificationRoutes);
 
 // =====================================
@@ -236,17 +269,6 @@ app.use("/api/user/notifications", userNotificationRoutes);
 // =====================================
 
 app.use("/api/reviews", reviewRoutes);
-
-// =====================================
-// HEALTH CHECK
-// =====================================
-
-app.get("/api/health", (req, res) => {
-    res.json({
-        success: true,
-        message: "Shopora backend is running",
-    });
-});
 
 // =====================================
 // 404 API FALLBACK
@@ -266,6 +288,13 @@ app.use("/api", (req, res) => {
 app.use((error, req, res, next) => {
     console.error("Server Error:", error);
 
+    if (error.message?.startsWith("CORS blocked origin:")) {
+        return res.status(403).json({
+            success: false,
+            message: "Origin not allowed by CORS",
+        });
+    }
+
     res.status(error.status || 500).json({
         success: false,
         message: error.message || "Internal server error",
@@ -281,11 +310,15 @@ const PORT = process.env.PORT || 5000;
 const startServer = async () => {
     try {
         if (!process.env.JWT_SECRET) {
-            throw new Error("JWT_SECRET is missing in environment variables");
+            throw new Error(
+                "JWT_SECRET is missing in environment variables"
+            );
         }
 
         if (!process.env.USER_JWT_SECRET) {
-            throw new Error("USER_JWT_SECRET is missing in environment variables");
+            throw new Error(
+                "USER_JWT_SECRET is missing in environment variables"
+            );
         }
 
         await connectDB();
