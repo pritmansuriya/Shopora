@@ -76,6 +76,8 @@ const allowedOrigins = [
     // Deployed user frontend
     "https://shopora-user-p23z1tydx-prit23.vercel.app",
 
+    "https://shopora-user-p39mo6kdr-prit23.vercel.app",
+
     // Deployed frontend URLs from Render environment
     process.env.CLIENT_URL,
     process.env.ADMIN_URL,
