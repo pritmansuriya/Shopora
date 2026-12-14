@@ -61,32 +61,32 @@ app.use(
 // =====================================
 
 const allowedOrigins = [
-    // Local user frontend
+    // Local User frontend
     "http://localhost:5173",
 
-    // Local admin frontend
+    // Local Admin frontend
     "http://localhost:5174",
     "http://localhost:5175",
     "http://localhost:5176",
 
-    // Production user frontend
+    // Deployed User frontend
     "https://shopora-user-k54cyvksw-prit23.vercel.app",
 
-    // Production admin frontend
+    // Deployed Admin frontend
     "https://shopora-admin-delta.vercel.app",
 
-    // Production URLs from Render environment
+    // Render environment variables
     process.env.CLIENT_URL,
     process.env.ADMIN_URL,
 ]
     .filter(Boolean)
     .map((origin) => origin.trim().replace(/\/+$/, ""));
 
-console.log("Allowed CORS Origins:", allowedOrigins);
+console.log("Allowed CORS origins:", allowedOrigins);
 
 const corsOptions = {
     origin: (origin, callback) => {
-        // Allow requests without Origin
+        // Allow requests without an Origin header
         if (!origin) {
             return callback(null, true);
         }
@@ -94,14 +94,12 @@ const corsOptions = {
         const normalizedOrigin = origin.trim().replace(/\/+$/, "");
 
         if (allowedOrigins.includes(normalizedOrigin)) {
+            console.log("CORS allowed:", normalizedOrigin);
             return callback(null, true);
         }
 
-        console.error("CORS blocked origin:", origin);
-
-        return callback(
-            new Error(`CORS blocked origin: ${origin}`)
-        );
+        console.error("CORS blocked:", normalizedOrigin);
+        return callback(null, false);
     },
 
     credentials: true,
@@ -122,9 +120,10 @@ const corsOptions = {
     ],
 
     optionsSuccessStatus: 204,
+    maxAge: 86400,
 };
 
-// Apply CORS before all routes
+// Register CORS before Helmet and all other middleware
 app.use(cors(corsOptions));
 
 // =====================================
