@@ -24,13 +24,13 @@ import { adminNotificationRouts,
  } from "./routes/notificationRoutes.js";
  import passwordResetRoutes from "./routes/passwordResetRoutes.js";
 
-dotenv.config();
-
 const app = express();
 
 // Resolve backend directory
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+dotenv.config({ path: path.join(__dirname, ".env") });
 
 // ==============================
 // SECURITY MIDDLEWARE
