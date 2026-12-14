@@ -30,6 +30,12 @@ const app = express();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+for (const key of ["JWT_SECRET", "USER_JWT_SECRET"]) {
+    if (!process.env[key]?.trim()) {
+        delete process.env[key];
+    }
+}
+
 dotenv.config({ path: path.join(__dirname, ".env") });
 
 // ==============================
