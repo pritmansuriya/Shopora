@@ -74,8 +74,6 @@ const allowedOrigins = [
     "http://localhost:5176",
 
     // Deployed user frontend
-    "https://shopora-user-p23z1tydx-prit23.vercel.app",
-    "https://shopora-user-p39mo6kdr-prit23.vercel.app",
     "https://shopora-user-k54cyvksw-prit23.vercel.app",
 
     // Deployed frontend URLs from Render environment
