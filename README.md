@@ -4,7 +4,7 @@ Shopora is a modern, full-stack e-commerce platform built using the MERN stack (
 
 ## 🌐 Live Demo
 
-- **Customer Website:** https://shopora-user-k54cyvksw-prit23.vercel.app
+- **Customer Website:** https://shopora-user.vercel.app/
 - **Admin Panel:** https://shopora-admin-fuyhcd4w9-prit23.vercel.app
 - **Backend API:** https://shopora-api-g3bn.onrender.com
 
