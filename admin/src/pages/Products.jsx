@@ -15,11 +15,9 @@ import {
 } from "lucide-react";
 
 import toast from "react-hot-toast";
-import API from "../services/api";
+import API, { API_URL } from "../services/api";
 
-const IMAGE_BASE_URL = (
-    import.meta.env.VITE_API_URL || "http://localhost:5000/api"
-).replace(/\/api\/?$/, "");
+const IMAGE_BASE_URL = API_URL.replace(/\/api\/?$/, "");
 
 const initialForm = {
     name: "",
@@ -54,6 +52,7 @@ const Products = () => {
     const [form, setForm] = useState(initialForm);
     const [selectedImages, setSelectedImages] = useState([]);
     const [previewImages, setPreviewImages] = useState([]);
+    const [replaceImages, setReplaceImages] = useState(false);
 
     const [saving, setSaving] = useState(false);
     const [deletingId, setDeletingId] = useState(null);
@@ -154,6 +153,7 @@ const Products = () => {
         setForm(initialForm);
         setSelectedImages([]);
         setPreviewImages([]);
+        setReplaceImages(false);
         setIsModalOpen(true);
     };
 
@@ -177,6 +177,7 @@ const Products = () => {
 
         setSelectedImages([]);
         setPreviewImages([]);
+        setReplaceImages(false);
         setIsModalOpen(true);
     };
 
@@ -187,6 +188,7 @@ const Products = () => {
         setForm(initialForm);
         setSelectedImages([]);
         setPreviewImages([]);
+        setReplaceImages(false);
     };
 
     // FORM INPUT
@@ -222,7 +224,9 @@ const Products = () => {
         }
 
         const remaining = editingProduct
-            ? 5 - editingProduct.images.length
+            ? replaceImages
+                ? 5
+                : 5 - editingProduct.images.length
             : 5;
 
         if (files.length > remaining) {
@@ -309,6 +313,7 @@ const Products = () => {
             selectedImages.forEach((image) => {
                 formData.append("images", image);
             });
+            formData.append("replaceImages", String(replaceImages));
 
             if (editingProduct) {
                 await API.put(
@@ -1161,6 +1166,30 @@ const Products = () => {
                                     />
 
                                 </label>
+
+                                {editingProduct?.images?.length > 0 && (
+                                    <label className="mb-3 mt-4 flex items-center gap-2 text-sm text-slate-600">
+                                        <input
+                                            type="checkbox"
+                                            checked={replaceImages}
+                                            onChange={(event) => {
+                                                const shouldReplace = event.target.checked;
+
+                                                if (
+                                                    !shouldReplace &&
+                                                    selectedImages.length + editingProduct.images.length > 5
+                                                ) {
+                                                    setSelectedImages([]);
+                                                    setPreviewImages([]);
+                                                    toast.error("Selected images were cleared because the product can have a maximum of 5 images.");
+                                                }
+
+                                                setReplaceImages(shouldReplace);
+                                            }}
+                                        />
+                                        Replace existing images with the selected images
+                                    </label>
+                                )}
 
                                 {/* EXISTING IMAGES */}
                                 {editingProduct?.images?.length > 0 && (
