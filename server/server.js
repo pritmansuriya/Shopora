@@ -69,6 +69,9 @@ const allowedOrigins = [
   .filter(Boolean)
   .map(normalizeOrigin);
 
+const isShoporaAdminVercelPreview =
+  /^https:\/\/shopora-admin-[a-z0-9-]+-prit23\.vercel\.app$/i;
+
 const corsOptions = {
   origin: (origin, callback) => {
     // Allow requests without an Origin header (Postman, server-to-server)
@@ -78,7 +81,10 @@ const corsOptions = {
 
     const normalizedOrigin = normalizeOrigin(origin);
 
-    if (allowedOrigins.includes(normalizedOrigin)) {
+    if (
+      allowedOrigins.includes(normalizedOrigin) ||
+      isShoporaAdminVercelPreview.test(normalizedOrigin)
+    ) {
       return callback(null, true);
     }
 
