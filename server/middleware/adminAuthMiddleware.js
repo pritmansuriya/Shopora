@@ -8,7 +8,7 @@ export const protectAdmin = async (req, res, next) => {
     if (!token) {
       return res.status(401).json({
         success: false,
-        message: "Admin authenticaion requried",
+        message: "Admin authentication required",
       });
     }
 
