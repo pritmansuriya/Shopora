@@ -1,6 +1,7 @@
+
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 import User from "../models/User.js";
 
 const OTP_EXPIRY_MINUTES = 5;
@@ -8,49 +9,60 @@ const RESET_TOKEN_EXPIRY_MINUTES = 10;
 const MAX_OTP_ATTEMPTS = 5;
 const RESEND_WAIT_SECONDS = 60;
 
-const getTransporter = () => {
-  const emailUser = process.env.EMAIL_USER?.trim();
-  const appPassword = process.env.EMAIL_APP_PASSWORD?.replace(/\s/g, "");
+// =====================================
+// RESEND EMAIL CLIENT
+// =====================================
 
-  if (!emailUser || !appPassword) {
-    throw new Error("Gmail email configuration is missing.");
+const getResendClient = () => {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is missing from environment variables.");
   }
 
-  return nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: emailUser,
-      pass: appPassword,
-    },
-    connectionTimeout: 15_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 20_000,
-  });
+  return new Resend(apiKey);
 };
 
+// =====================================
+// HASH VALUE
+// =====================================
+
 const hashValue = (value) => {
-  if (!process.env.OTP_HASH_SECRET) {
-    throw new Error("OTP_HASH_SECRET is missing from .env");
+  const secret = process.env.OTP_HASH_SECRET;
+
+  if (!secret) {
+    throw new Error("OTP_HASH_SECRET is missing from environment variables.");
   }
 
   return crypto
-    .createHmac("sha256", process.env.OTP_HASH_SECRET)
+    .createHmac("sha256", secret)
     .update(value)
     .digest("hex");
 };
+
+// =====================================
+// SAFE HASH COMPARISON
+// =====================================
 
 const safeCompare = (first, second) => {
   if (!first || !second || first.length !== second.length) {
     return false;
   }
 
-  return crypto.timingSafeEqual(
-    Buffer.from(first, "hex"),
-    Buffer.from(second, "hex"),
-  );
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(first, "hex"),
+      Buffer.from(second, "hex")
+    );
+  } catch {
+    return false;
+  }
 };
 
-// STEP 1: Send OTP to customer's email
+// =====================================
+// SEND PASSWORD RESET OTP
+// =====================================
+
 export const forgotPassword = async (req, res) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
@@ -65,75 +77,153 @@ export const forgotPassword = async (req, res) => {
     const user = await User.findOne({
       email,
       role: "user",
-    }).select("+resetOtpLastSentAt");
+    });
 
-    // Do not reveal whether an account exists.
+    // Generic response prevents revealing whether an account exists.
+    const genericMessage =
+      "If an account exists with this email, a password reset OTP will be sent.";
+
     if (!user) {
       return res.status(200).json({
         success: true,
-        message: "If an account exists, an OTP will be sent.",
+        message: genericMessage,
       });
     }
 
-    if (user.resetOtpLastSentAt) {
-      const elapsed = Date.now() - user.resetOtpLastSentAt.getTime();
+    // =====================================
+    // RESEND COOLDOWN
+    // =====================================
 
-      if (elapsed < RESEND_WAIT_SECONDS * 1000) {
+    if (user.otpLastSentAt) {
+      const elapsedSeconds =
+        (Date.now() - new Date(user.otpLastSentAt).getTime()) / 1000;
+
+      if (elapsedSeconds < RESEND_WAIT_SECONDS) {
+        const remainingSeconds = Math.ceil(
+          RESEND_WAIT_SECONDS - elapsedSeconds
+        );
+
         return res.status(429).json({
           success: false,
-          message: "Please wait before requesting another OTP.",
+          message: `Please wait ${remainingSeconds} seconds before requesting another OTP.`,
         });
       }
     }
+
+    // =====================================
+    // GENERATE OTP
+    // =====================================
 
     const otp = crypto.randomInt(100000, 1000000).toString();
 
     user.resetOtpHash = hashValue(`${email}:${otp}`);
     user.resetOtpExpires = new Date(
-      Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000,
+      Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
     );
     user.resetOtpAttempts = 0;
-    user.resetOtpLastSentAt = new Date();
+    user.otpLastSentAt = new Date();
 
     await user.save();
 
-    try {
-      const transporter = getTransporter();
+    // =====================================
+    // SEND EMAIL USING RESEND
+    // =====================================
 
-      await transporter.sendMail({
-        from: `"Shopora" <${process.env.EMAIL_USER}>`,
-        to: email,
+    try {
+      const resend = getResendClient();
+
+      const { data, error } = await resend.emails.send({
+        from:
+          process.env.EMAIL_FROM ||
+          "Shopora <onboarding@resend.dev>",
+
+        to: [email],
+
         subject: "Shopora Password Reset OTP",
+
         text: `Your Shopora password reset OTP is ${otp}. It expires in 5 minutes. Do not share this code with anyone.`,
+
         html: `
-                    <div style="font-family:Arial,sans-serif;max-width:500px;margin:auto;padding:25px;border:1px solid #eee;border-radius:12px;">
-                        <h2 style="color:#111827;">Shopora Password Reset</h2>
-                        <p>Use the OTP below to reset your password.</p>
-                        <h1 style="letter-spacing:8px;color:#2563eb;">${otp}</h1>
-                        <p>This OTP expires in 5 minutes.</p>
-                        <p style="color:#777;">If you did not request this, you can ignore this email.</p>
-                    </div>
-                `,
+          <div style="
+            font-family: Arial, sans-serif;
+            max-width: 500px;
+            margin: auto;
+            padding: 25px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+          ">
+            <h2 style="color: #111827;">Shopora Password Reset</h2>
+
+            <p style="color: #4b5563;">
+              We received a request to reset your Shopora account password.
+            </p>
+
+            <p style="color: #4b5563;">
+              Your verification OTP is:
+            </p>
+
+            <div style="
+              background: #f3f4f6;
+              padding: 18px;
+              text-align: center;
+              border-radius: 8px;
+              margin: 20px 0;
+            ">
+              <h1 style="
+                color: #111827;
+                letter-spacing: 8px;
+                margin: 0;
+              ">
+                ${otp}
+              </h1>
+            </div>
+
+            <p style="color: #dc2626;">
+              This OTP expires in 5 minutes.
+            </p>
+
+            <p style="color: #6b7280; font-size: 13px;">
+              If you did not request a password reset, please ignore this email.
+              Never share your OTP with anyone.
+            </p>
+
+            <hr style="border: 0; border-top: 1px solid #e5e7eb;" />
+
+            <p style="color: #9ca3af; font-size: 12px;">
+              © ${new Date().getFullYear()} Shopora. All rights reserved.
+            </p>
+          </div>
+        `,
       });
+
+      if (error) {
+        throw new Error(error.message || "Resend email delivery failed.");
+      }
+
+      console.log("OTP email accepted by Resend:", data?.id);
+
     } catch (emailError) {
-      user.resetOtpHash = null;
-      user.resetOtpExpires = null;
-      user.resetOtpAttempts = 0;
-      user.resetOtpLastSentAt = null;
+      // Clear OTP data if email sending fails.
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      user.resetOtpAttempts = undefined;
+      user.otpLastSentAt = undefined;
+
       await user.save();
 
-      console.error("OTP email error:", emailError);
+      console.error("Resend email error:", emailError.message);
 
       return res.status(500).json({
         success: false,
-        message: "Unable to send OTP. Please try again later.",
+        message: "Unable to send OTP email. Please try again later.",
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: "If an account exists, an OTP will be sent.",
+      message: genericMessage,
     });
+
   } catch (error) {
     console.error("Forgot password error:", error);
 
@@ -144,23 +234,35 @@ export const forgotPassword = async (req, res) => {
   }
 };
 
-// STEP 2: Verify customer's OTP
+// =====================================
+// VERIFY RESET OTP
+// =====================================
+
 export const verifyResetOtp = async (req, res) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
-    const otp = String(req.body.otp || "").trim();
+    const otp = req.body.otp?.trim();
 
-    if (!email || !/^\d{6}$/.test(otp)) {
+    if (!email || !otp) {
       return res.status(400).json({
         success: false,
-        message: "Enter a valid email and 6-digit OTP.",
+        message: "Email and OTP are required.",
+      });
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please enter a valid 6-digit OTP.",
       });
     }
 
     const user = await User.findOne({
       email,
       role: "user",
-    }).select("+resetOtpHash +resetOtpExpires +resetOtpAttempts");
+    }).select(
+      "+resetOtpHash +resetOtpExpires +resetOtpAttempts"
+    );
 
     if (!user || !user.resetOtpHash || !user.resetOtpExpires) {
       return res.status(400).json({
@@ -169,53 +271,74 @@ export const verifyResetOtp = async (req, res) => {
       });
     }
 
-    if (user.resetOtpExpires.getTime() < Date.now()) {
-      user.resetOtpHash = null;
-      user.resetOtpExpires = null;
-      user.resetOtpAttempts = 0;
+    // =====================================
+    // CHECK OTP EXPIRY
+    // =====================================
+
+    if (new Date(user.resetOtpExpires).getTime() < Date.now()) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      user.resetOtpAttempts = undefined;
       await user.save();
 
       return res.status(400).json({
         success: false,
-        message: "OTP has expired. Request a new OTP.",
+        message: "OTP has expired. Please request a new OTP.",
       });
     }
 
-    if (user.resetOtpAttempts >= MAX_OTP_ATTEMPTS) {
-      user.resetOtpHash = null;
-      user.resetOtpExpires = null;
-      user.resetOtpAttempts = 0;
+    // =====================================
+    // CHECK MAXIMUM ATTEMPTS
+    // =====================================
+
+    if ((user.resetOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.resetOtpHash = undefined;
+      user.resetOtpExpires = undefined;
+      user.resetOtpAttempts = undefined;
       await user.save();
 
       return res.status(429).json({
         success: false,
-        message: "Too many incorrect attempts. Request a new OTP.",
+        message: "Maximum OTP attempts reached. Please request a new OTP.",
       });
     }
 
-    const submittedHash = hashValue(`${email}:${otp}`);
+    // =====================================
+    // VERIFY OTP
+    // =====================================
 
-    if (!safeCompare(user.resetOtpHash, submittedHash)) {
-      user.resetOtpAttempts += 1;
+    const enteredOtpHash = hashValue(`${email}:${otp}`);
+
+    if (!safeCompare(user.resetOtpHash, enteredOtpHash)) {
+      user.resetOtpAttempts = (user.resetOtpAttempts || 0) + 1;
       await user.save();
 
       return res.status(400).json({
         success: false,
-        message: "Incorrect OTP.",
+        message: "Incorrect OTP. Please try again.",
+        attemptsRemaining: Math.max(
+          0,
+          MAX_OTP_ATTEMPTS - user.resetOtpAttempts
+        ),
       });
     }
+
+    // =====================================
+    // GENERATE RESET TOKEN
+    // =====================================
 
     const resetToken = crypto.randomBytes(32).toString("hex");
 
     user.resetTokenHash = hashValue(resetToken);
+
     user.resetTokenExpires = new Date(
-      Date.now() + RESET_TOKEN_EXPIRY_MINUTES * 60 * 1000,
+      Date.now() + RESET_TOKEN_EXPIRY_MINUTES * 60 * 1000
     );
 
-    // OTP can only be used once.
-    user.resetOtpHash = null;
-    user.resetOtpExpires = null;
-    user.resetOtpAttempts = 0;
+    // Clear OTP after successful verification.
+    user.resetOtpHash = undefined;
+    user.resetOtpExpires = undefined;
+    user.resetOtpAttempts = undefined;
 
     await user.save();
 
@@ -224,21 +347,25 @@ export const verifyResetOtp = async (req, res) => {
       message: "OTP verified successfully.",
       resetToken,
     });
+
   } catch (error) {
-    console.error("OTP verification error:", error);
+    console.error("Verify OTP error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to verify OTP.",
+      message: "Unable to verify OTP. Please try again.",
     });
   }
 };
 
-// STEP 3: Save customer's new password
+// =====================================
+// RESET PASSWORD
+// =====================================
+
 export const resetPassword = async (req, res) => {
   try {
     const email = req.body.email?.trim().toLowerCase();
-    const resetToken = req.body.resetToken;
+    const resetToken = req.body.resetToken?.trim();
     const newPassword = req.body.newPassword;
 
     if (!email || !resetToken || !newPassword) {
@@ -248,7 +375,7 @@ export const resetPassword = async (req, res) => {
       });
     }
 
-    if (typeof newPassword !== "string" || newPassword.length < 8) {
+    if (newPassword.length < 8) {
       return res.status(400).json({
         success: false,
         message: "Password must contain at least 8 characters.",
@@ -263,51 +390,65 @@ export const resetPassword = async (req, res) => {
     if (!user || !user.resetTokenHash || !user.resetTokenExpires) {
       return res.status(400).json({
         success: false,
-        message: "Invalid or expired reset request.",
+        message: "Invalid or expired reset token.",
       });
     }
 
-    if (user.resetTokenExpires.getTime() < Date.now()) {
-      user.resetTokenHash = null;
-      user.resetTokenExpires = null;
+    // =====================================
+    // CHECK RESET TOKEN EXPIRY
+    // =====================================
+
+    if (new Date(user.resetTokenExpires).getTime() < Date.now()) {
+      user.resetTokenHash = undefined;
+      user.resetTokenExpires = undefined;
       await user.save();
 
       return res.status(400).json({
         success: false,
-        message: "Reset session expired. Please start again.",
+        message: "Reset token has expired. Please start again.",
       });
     }
 
-    const submittedHash = hashValue(resetToken);
+    // =====================================
+    // VERIFY RESET TOKEN
+    // =====================================
 
-    if (!safeCompare(user.resetTokenHash, submittedHash)) {
+    const enteredTokenHash = hashValue(resetToken);
+
+    if (!safeCompare(user.resetTokenHash, enteredTokenHash)) {
       return res.status(400).json({
         success: false,
         message: "Invalid reset token.",
       });
     }
 
+    // =====================================
+    // UPDATE PASSWORD
+    // =====================================
+
     user.password = await bcrypt.hash(newPassword, 12);
 
-    user.resetOtpHash = null;
-    user.resetOtpExpires = null;
-    user.resetOtpAttempts = 0;
-    user.resetOtpLastSentAt = null;
-    user.resetTokenHash = null;
-    user.resetTokenExpires = null;
+    // Clear all reset data.
+    user.resetOtpHash = undefined;
+    user.resetOtpExpires = undefined;
+    user.resetOtpAttempts = undefined;
+    user.otpLastSentAt = undefined;
+    user.resetTokenHash = undefined;
+    user.resetTokenExpires = undefined;
 
     await user.save();
 
     return res.status(200).json({
       success: true,
-      message: "Password reset successfully. You can now log in.",
+      message: "Password reset successfully. Please log in with your new password.",
     });
+
   } catch (error) {
     console.error("Reset password error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Unable to reset password.",
+      message: "Unable to reset password. Please try again.",
     });
   }
 };
