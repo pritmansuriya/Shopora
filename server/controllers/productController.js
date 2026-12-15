@@ -1,6 +1,7 @@
 import Product from "../models/Product.js";
 import fs from "fs/promises";
 import path from "path";
+import { getUploadDirectory } from "../utils/uploadDirectory.js";
 import {
   APPAREL_AND_SHOE_CATEGORIES,
   fetchApparelAndShoeProducts,
@@ -20,7 +21,7 @@ const getImagePath = (url) => {
 
   const filename = path.basename(url);
 
-  return path.join(process.cwd(), "uploads", "products", filename);
+  return path.join(getUploadDirectory(), "products", filename);
 };
 
 // Delete only locally uploaded images.
@@ -366,8 +367,10 @@ export const updateProduct = async (req, res) => {
     } = req.body;
 
     const newImageCount = req.files?.length || 0;
+    const replaceImages = req.body.replaceImages === "true" && newImageCount > 0;
+    const existingImageCount = replaceImages ? 0 : product.images.length;
 
-    if (product.images.length + newImageCount > 5) {
+    if (existingImageCount + newImageCount > 5) {
       await deleteImageFiles(getUploadedImages(req.files));
 
       return res.status(400).json({
@@ -499,10 +502,18 @@ export const updateProduct = async (req, res) => {
     }
 
     const uploadedImages = getUploadedImages(req.files);
+    const replacedImages = replaceImages
+      ? product.images.map((image) => ({ url: image.url }))
+      : [];
 
-    product.images.push(...uploadedImages);
+    if (replaceImages) {
+      product.images = uploadedImages;
+    } else {
+      product.images.push(...uploadedImages);
+    }
 
     await product.save();
+    await deleteImageFiles(replacedImages);
 
     res.status(200).json({
       success: true,

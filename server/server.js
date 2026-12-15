@@ -23,6 +23,7 @@ import {
   userNotificationRoutes,
 } from "./routes/notificationRoutes.js";
 import passwordResetRoutes from "./routes/passwordResetRoutes.js";
+import { getUploadDirectory } from "./utils/uploadDirectory.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -142,7 +143,7 @@ app.use(cookieParser());
 // Static product uploads
 app.use(
   "/uploads",
-  express.static(path.join(__dirname, "uploads"))
+  express.static(getUploadDirectory())
 );
 
 // ==========================================
