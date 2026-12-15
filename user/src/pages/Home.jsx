@@ -23,7 +23,6 @@ const Home = () => {
             try {
                 const response = await api.get("/products", {
                     params: {
-                        catalog: "clothing-and-shoes",
                         limit: 100,
                     },
                 });

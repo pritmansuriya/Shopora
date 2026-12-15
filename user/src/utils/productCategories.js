@@ -28,4 +28,4 @@ export const getProductCategoryLabel = (category) =>
 export const productBelongsToCategory = (productCategory, category) =>
   productCategories
     .find((group) => group.value === category)
-    ?.sourceCategories.includes(productCategory) || false;
+    ?.sourceCategories.includes(productCategory) || productCategory === category;

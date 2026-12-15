@@ -33,7 +33,6 @@ const Shop = () => {
 
                 const response = await api.get("/products", {
                     params: {
-                        catalog: "clothing-and-shoes",
                         limit: 100,
                     },
                 });
@@ -61,7 +60,20 @@ const Shop = () => {
         setCategory(searchParams.get("category") || "");
     }, [searchParams]);
 
-    const categories = productCategories;
+    const categories = useMemo(() => {
+        const groupedCategories = new Set(
+            productCategories.flatMap((item) => item.sourceCategories)
+        );
+        const customCategories = [
+            ...new Set(
+                products
+                    .map((product) => product.category)
+                    .filter((item) => item && !groupedCategories.has(item))
+            ),
+        ].map((item) => ({ value: item, label: item }));
+
+        return [...productCategories, ...customCategories];
+    }, [products]);
 
     const filteredProducts = useMemo(() => {
         let result = [...products];

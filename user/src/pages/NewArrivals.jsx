@@ -1,7 +1,6 @@
 
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import axios from "axios";
 import {
     ArrowRight,
     ShoppingBag,
@@ -10,9 +9,7 @@ import {
     Sparkles,
 } from "lucide-react";
 import { getProductCategoryLabel } from "../utils/productCategories";
-
-const API_URL =
-    import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+import api, { getImageUrl } from "../services/api";
 
 const NewArrivals = () => {
     const [products, setProducts] = useState([]);
@@ -27,9 +24,7 @@ const NewArrivals = () => {
         try {
             setLoading(true);
 
-            const response = await axios.get(
-                `${API_URL}/products/new-arrivals`
-            );
+            const response = await api.get("/products/new-arrivals");
 
             if (response.data.success) {
                 setProducts(response.data.products || []);
@@ -59,7 +54,7 @@ const NewArrivals = () => {
             return imageUrl;
         }
 
-        return `http://localhost:5000${imageUrl.startsWith("/") ? "" : "/"}${imageUrl}`;
+        return getImageUrl(imageUrl);
     };
 
     const toggleWishlist = (productId) => {
