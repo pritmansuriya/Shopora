@@ -18,6 +18,8 @@ const ForgotPassword = () => {
 
             const response = await api.post("/auth/forgot-password", {
                 email: email.trim().toLowerCase(),
+            }, {
+                timeout: 30_000,
             });
 
             toast.success(response.data.message);
@@ -28,6 +30,9 @@ const ForgotPassword = () => {
         }
         catch (error) {
             toast.error(
+                error.code === "ECONNABORTED"
+                    ? "The email service is taking too long. Please try again later."
+                    :
                 error.response?.data?.message ||
                 "Unable to send OTP. Please try again."
             );
