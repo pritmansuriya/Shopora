@@ -48,6 +48,6 @@ userRouter.delete("/all", deleteAllNotifications);
 userRouter.delete("/:id", deleteNotification);
 
 export {
-  adminRouter as adminNotificationRouts,
+  adminRouter as adminNotificationRoutes,
   userRouter as userNotificationRoutes,
 };

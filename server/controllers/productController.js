@@ -158,7 +158,7 @@ export const getProductById = async (req, res) => {
   try {
     const product = await Product.findById(req.params.id);
 
-    if (!product || !APPAREL_AND_SHOE_CATEGORIES.includes(product.category)) {
+    if (!product) {
       return res.status(404).json({
         success: false,
         message: "Product not found",
@@ -627,7 +627,6 @@ export const getNewArrivals = async (req, res) => {
     const now = new Date();
 
     const products = await Product.find({
-      category: { $in: APPAREL_AND_SHOE_CATEGORIES },
       status: "active",
       stock: { $gt: 0 },
 

@@ -18,8 +18,10 @@ import productRoutes from "./routes/productRoutes.js";
 import orderRouter from "./routes/orderRoutes.js";
 import couponRouter from "./routes/couponRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
-import adminNotificationRouts from "./routes/adminNotificationRoutes.js";
-import userNotificationRoutes from "./routes/userNotificationRoutes.js";
+import {
+  adminNotificationRoutes,
+  userNotificationRoutes,
+} from "./routes/notificationRoutes.js";
 import passwordResetRoutes from "./routes/passwordResetRoutes.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -177,7 +179,7 @@ app.use("/api/coupons", couponRouter);
 app.use("/api/reviews", reviewRoutes);
 
 // Admin notifications
-app.use("/api/admin/notifications", adminNotificationRouts);
+app.use("/api/admin/notifications", adminNotificationRoutes);
 
 // User notifications
 app.use("/api/user/notifications", userNotificationRoutes);
