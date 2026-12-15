@@ -9,15 +9,18 @@ const MAX_OTP_ATTEMPTS = 5;
 const RESEND_WAIT_SECONDS = 60;
 
 const getTransporter = () => {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_APP_PASSWORD) {
+  const emailUser = process.env.EMAIL_USER?.trim();
+  const appPassword = process.env.EMAIL_APP_PASSWORD?.replace(/\s/g, "");
+
+  if (!emailUser || !appPassword) {
     throw new Error("Gmail email configuration is missing.");
   }
 
   return nodemailer.createTransport({
     service: "gmail",
     auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_APP_PASSWORD,
+      user: emailUser,
+      pass: appPassword,
     },
     connectionTimeout: 15_000,
     greetingTimeout: 10_000,
