@@ -29,10 +29,12 @@ export const AdminAuthProvider = ({ children }) => {
                     setAdmin(null);
                 }
             } catch (error) {
-                console.error(
-                    "Admin session check failed:",
-                    error.response?.data || error.message
-                );
+                if (error.response?.status !== 401) {
+                    console.error(
+                        "Admin session check failed:",
+                        error.response?.data || error.message
+                    );
+                }
 
                 setAdmin(null);
             } finally {
