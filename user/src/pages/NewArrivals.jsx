@@ -9,7 +9,7 @@ import {
     Sparkles,
 } from "lucide-react";
 import { getProductCategoryLabel } from "../utils/productCategories";
-import api, { getImageUrl } from "../services/api";
+import api, { getImageUrl as getServerImageUrl } from "../services/api";
 
 const NewArrivals = () => {
     const [products, setProducts] = useState([]);
@@ -54,7 +54,7 @@ const NewArrivals = () => {
             return imageUrl;
         }
 
-        return getImageUrl(imageUrl);
+        return getServerImageUrl(imageUrl);
     };
 
     const toggleWishlist = (productId) => {
