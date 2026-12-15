@@ -53,6 +53,7 @@ const allowedOrigins = [
   "http://localhost:5176",
 
   // Shopora User frontend
+  "https://shopora-user.vercel.app",
   "https://shopora-user-k54cyvksw-prit23.vercel.app",
 
   // Shopora Admin frontend - CURRENT URL
@@ -71,6 +72,8 @@ const allowedOrigins = [
 
 const isShoporaAdminVercelPreview =
   /^https:\/\/shopora-admin-[a-z0-9-]+-prit23\.vercel\.app$/i;
+const isShoporaUserVercelPreview =
+  /^https:\/\/shopora-user-[a-z0-9-]+-prit23\.vercel\.app$/i;
 
 const corsOptions = {
   origin: (origin, callback) => {
@@ -83,7 +86,8 @@ const corsOptions = {
 
     if (
       allowedOrigins.includes(normalizedOrigin) ||
-      isShoporaAdminVercelPreview.test(normalizedOrigin)
+      isShoporaAdminVercelPreview.test(normalizedOrigin) ||
+      isShoporaUserVercelPreview.test(normalizedOrigin)
     ) {
       return callback(null, true);
     }
