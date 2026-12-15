@@ -1,30 +1,52 @@
+
 import axios from "axios";
 
+// =====================================
+// BACKEND API URL
+// =====================================
+
+const configuredApiUrl = import.meta.env.VITE_API_URL?.trim();
+
+const isLocalApiUrl =
+  /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?:\/|$)/i.test(
+    configuredApiUrl || ""
+  );
+
+const defaultApiUrl = import.meta.env.DEV
+  ? "http://localhost:5000/api"
+  : "https://shopora-api-g3bn.onrender.com/api";
+
 export const API_URL =
-    import.meta.env.VITE_API_URL ||
-    (import.meta.env.DEV
-        ? "http://localhost:5000/api"
-        : "https://shopora-api-g3bn.onrender.com/api");
+  configuredApiUrl && !(import.meta.env.PROD && isLocalApiUrl)
+    ? configuredApiUrl.replace(/\/+$/, "")
+    : defaultApiUrl;
 
 export const SERVER_URL = API_URL.replace(/\/api\/?$/, "");
 
+// =====================================
+// AXIOS INSTANCE
+// =====================================
+
 const api = axios.create({
-    baseURL: API_URL,
-    withCredentials: true,
-    headers: {
-        "Content-Type": "application/json",
-    },
+  baseURL: API_URL,
+  withCredentials: true,
 });
 
-// Convert backend image paths into usable URLs
+// =====================================
+// IMAGE URL HELPER
+// =====================================
+
 export const getImageUrl = (imagePath) => {
-    if (!imagePath) return "";
+  if (!imagePath) return "";
 
-    if (/^https?:\/\//i.test(imagePath)) {
-        return imagePath;
-    }
+  if (
+    /^https?:\/\//i.test(imagePath) ||
+    /^data:/i.test(imagePath)
+  ) {
+    return imagePath;
+  }
 
-    return `${SERVER_URL}${imagePath.startsWith("/") ? "" : "/"}${imagePath}`;
+  return `${SERVER_URL}/${imagePath.replace(/^\/+/, "")}`;
 };
 
 export default api;
