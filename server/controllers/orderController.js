@@ -51,6 +51,39 @@ const getProductImage = (product) => {
   return "";
 };
 
+const sendOrderPlacementNotifications = async (order) => {
+  try {
+    await Promise.all([
+      createNotification({
+        recipientType: "User",
+        recipient: order.user,
+        type: "ORDER_PLACED",
+        title: "Order Placed Successfully!",
+        message: `Your order ${order.orderNumber} has been placed successfully.`,
+        link: "/my-orders",
+        relatedOrder: order._id,
+      }),
+      createNotification({
+        recipientType: "Admin",
+        type: "NEW_ORDER",
+        title: "New Order Received!",
+        message: `A new order ${order.orderNumber} has been placed.`,
+        link: "/admin/orders",
+        relatedOrder: order._id,
+      }),
+    ]);
+  } catch (notificationError) {
+    console.error("Order Notification Error:", notificationError.message);
+  }
+
+  try {
+    await sendOrderConfirmationEmail(order);
+    console.log(`Order confirmation email sent to ${order.customer.email}`);
+  } catch (emailError) {
+    console.error("Order Confirmation Email Error:", emailError.message);
+  }
+};
+
 // Restore stock when an order is cancelled
 const restoreOrderStock = async (order, session) => {
   for (const item of order.items) {
@@ -377,51 +410,8 @@ export const createOrder = async (req, res) => {
       createdOrder = order;
     });
 
-    // =====================================
-    // ORDER PLACED NOTIFICATIONS
-    // Run after successful transaction
-    // =====================================
-
-    try {
-      await Promise.all([
-        // Customer notification
-        createNotification({
-          recipientType: "User",
-          recipient: createdOrder.user,
-          type: "ORDER_PLACED",
-          title: "Order Placed Successfully!",
-          message: `Your order ${createdOrder.orderNumber} has been placed successfully.`,
-          link: "/my-orders",
-          relatedOrder: createdOrder._id,
-        }),
-
-        // Admin notification
-        createNotification({
-          recipientType: "Admin",
-          type: "NEW_ORDER",
-          title: "New Order Received!",
-          message: `A new order ${createdOrder.orderNumber} has been placed.`,
-          link: "/admin/orders",
-          relatedOrder: createdOrder._id,
-        }),
-      ]);
-    } catch (notificationError) {
-      console.error("Order Notification Error:", notificationError.message);
-    }
-
-    // =====================================
-    // SEND ORDER CONFIRMATION EMAIL
-    // =====================================
-
-    try {
-      await sendOrderConfirmationEmail(createdOrder);
-
-      console.log(
-        `Order confirmation email sent to ${createdOrder.customer.email}`,
-      );
-    } catch (emailError) {
-      console.error("Order Confirmation Email Error:", emailError.message);
-    }
+    // These are best-effort side effects; they must not delay checkout success.
+    void sendOrderPlacementNotifications(createdOrder);
 
     // =====================================
     // SUCCESS RESPONSE

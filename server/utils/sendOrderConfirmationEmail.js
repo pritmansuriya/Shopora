@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
 const escapeHtml = (value = "") =>
   String(value).replace(
@@ -279,33 +279,32 @@ const createOrderEmailHTML = (order) => {
   `;
 };
 
-const createEmailTransporter = () => {
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_APP_PASSWORD) {
-    throw new Error(
-      "Email configuration is missing. Set EMAIL_USER and EMAIL_APP_PASSWORD.",
-    );
+const getResendClient = () => {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+
+  if (!apiKey) {
+    throw new Error("RESEND_API_KEY is missing from environment variables.");
   }
 
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_APP_PASSWORD,
-    },
-  });
-
-  return transporter;
+  return new Resend(apiKey);
 };
 
 const sendOrderConfirmationEmail = async (order) => {
-  const transporter = createEmailTransporter();
+  const resend = getResendClient();
 
-  return transporter.sendMail({
-    from: `"Shopora" <${process.env.EMAIL_USER}>`,
-    to: order.customer.email,
+  const { data, error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM || "Shopora <onboarding@resend.dev>",
+    to: [order.customer.email],
     subject: `Order Confirmed - ${order.orderNumber} | Shopora`,
+    text: `Hi ${order.customer.name}, your order ${order.orderNumber} has been placed successfully. View your order details in your Shopora account.`,
     html: createOrderEmailHTML(order),
   });
+
+  if (error) {
+    throw new Error(`Resend failed to send order confirmation: ${error.message}`);
+  }
+
+  return data;
 };
 
 export const sendOrderDeliveredEmail = async (order) => {
@@ -369,15 +368,21 @@ export const sendOrderDeliveredEmail = async (order) => {
     .filter(Boolean)
     .join("\n\n");
 
-  const transporter = createEmailTransporter();
+  const resend = getResendClient();
 
-  return transporter.sendMail({
-    from: `"Shopora" <${process.env.EMAIL_USER}>`,
-    to: order.customer.email,
+  const { data, error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM || "Shopora <onboarding@resend.dev>",
+    to: [order.customer.email],
     subject: `Your order has been delivered - ${orderNumber} | Shopora`,
     text,
     html,
   });
+
+  if (error) {
+    throw new Error(`Resend failed to send delivery email: ${error.message}`);
+  }
+
+  return data;
 };
 
 export default sendOrderConfirmationEmail;
