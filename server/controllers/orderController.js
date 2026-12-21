@@ -3,6 +3,11 @@ import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
 import Coupon from "../models/Coupon.js";
+import {
+  awardOrderRewardPoints,
+  debitWalletForOrder,
+  redeemOrderRewardPoints,
+} from "../services/walletService.js";
 import createNotification from "../utils/createNotification.js";
 import sendOrderConfirmationEmail, {
   sendOrderDeliveredEmail,
@@ -111,6 +116,8 @@ export const createOrder = async (req, res) => {
       paymentMethod,
       customerNote,
       couponCode,
+      useWalletBalance,
+      redeemPoints = 0,
     } = req.body;
 
     if (
@@ -405,6 +412,61 @@ export const createOrder = async (req, res) => {
         customerNote: customerNote?.trim() || "",
       });
 
+      await order.save({ session });
+
+    //  REDEEM REWARD POINTS
+
+    const requestedPoints = Number(redeemPoints || 0);
+
+    if (
+      !Number.isSafeInteger(requestedPoints) ||
+      requestedPoints < 0
+    ) {
+      throw new Error("Invalid reward points requested.");
+    }
+
+    const rewardResult = await redeemOrderRewardPoints({
+      userId,
+      requestedPoints,
+      eligibleAmount: Math.max(
+        0,
+        Number(order.subtotal || 0) -
+          Number(order.discount || 0)
+      ),
+      order,
+      session,
+    });
+
+    order.redeemedPoints = rewardResult.redeemedPoints;
+    order.walletDiscount = rewardResult.walletDiscount;
+
+    // Amount after coupon and reward-points discount.
+    const amountAfterRewards = Math.max(
+      0,
+      Number(totalAmount) - rewardResult.walletDiscount
+    );
+
+    // APPLY CASH WALLET BALANCE
+    if (useWalletBalance === true) {
+      order.walletAmountUsed = await debitWalletForOrder({
+        userId,
+        order,
+        amountDue: amountAfterRewards,
+        session,
+      });
+    }
+    else {
+      order.walletAmountUsed = 0;
+    }
+
+    // FINAL PAYABLE AMOUNT
+
+    order.totalAmount = Math.max(
+      0,
+      Math.round(
+        (amountAfterRewards - order.walletAmountUsed) * 100
+      ) / 100
+    );
       await order.save({ session });
 
       createdOrder = order;
@@ -778,7 +840,10 @@ export const getOrderStats = async (req, res) => {
 // PATCH /api/orders/:id/status
 // ==========================================
 
+
 export const updateOrderStatus = async (req, res) => {
+  const session = await mongoose.startSession();
+
   try {
     const { id } = req.params;
     const { orderStatus, note = "" } = req.body;
@@ -797,61 +862,76 @@ export const updateOrderStatus = async (req, res) => {
       });
     }
 
-    const order = await Order.findById(id);
+    let updatedOrder;
+    let isNewDelivery = false;
 
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: "Order not found.",
+    await session.withTransaction(async () => {
+      const order = await Order.findById(id).session(session);
+
+      if (!order) {
+        throw new Error("Order not found.");
+      }
+
+      const previousStatus = order.orderStatus;
+
+      isNewDelivery =
+        orderStatus === "Delivered" &&
+        previousStatus !== "Delivered";
+
+      const allowedNextStatuses =
+        STATUS_TRANSITIONS[previousStatus];
+
+      if (!allowedNextStatuses?.includes(orderStatus)) {
+        throw new Error(
+          `Cannot change order from ${previousStatus} to ${orderStatus}.`,
+        );
+      }
+
+      if (orderStatus === "Cancelled") {
+        throw new Error(
+          "Use the cancel order endpoint to cancel this order.",
+        );
+      }
+
+      order.orderStatus = orderStatus;
+
+      order.statusHistory.push({
+        status: orderStatus,
+        note: note.trim() || `Order ${orderStatus.toLowerCase()}.`,
+        changedBy: "Admin",
+        changedAt: new Date(),
       });
-    }
 
-    const previousStatus = order.orderStatus;
-    const isNewDelivery =
-      orderStatus === "Delivered" && previousStatus !== "Delivered";
+      if (orderStatus === "Shipped") {
+        order.shippedAt = new Date();
+      }
 
-    const allowedNextStatuses = STATUS_TRANSITIONS[previousStatus];
+      if (orderStatus === "Delivered") {
+        order.deliveredAt = order.deliveredAt || new Date();
 
-    if (!allowedNextStatuses?.includes(orderStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: `Cannot change order from ${previousStatus} to ${orderStatus}.`,
-      });
-    }
+        if (order.paymentMethod === "COD") {
+          order.paymentStatus = "Paid";
+        }
+      }
 
-    if (orderStatus === "Cancelled") {
-      return res.status(400).json({
-        success: false,
-        message: "Use the cancel order endpoint to cancel this order.",
-      });
-    }
+      // Only award points after delivery and confirmed payment.
+      if (
+        order.orderStatus === "Delivered" &&
+        order.paymentStatus === "Paid" &&
+        !order.rewardPointsAwardedAt
+      ) {
+        await awardOrderRewardPoints({
+          order,
+          session,
+        });
+      }
 
-    order.orderStatus = orderStatus;
+      await order.save({ session });
 
-    order.statusHistory.push({
-      status: orderStatus,
-      note: note.trim() || `Order ${orderStatus.toLowerCase()}.`,
-      changedBy: "Admin",
-      changedAt: new Date(),
+      updatedOrder = order;
     });
 
-    if (orderStatus === "Shipped") {
-      order.shippedAt = new Date();
-    }
-
-    if (orderStatus === "Delivered") {
-      order.deliveredAt = new Date();
-
-      if (order.paymentMethod === "COD") {
-        order.paymentStatus = "Paid";
-      }
-    }
-
-    await order.save();
-
-    // =====================================
-    // CUSTOMER STATUS NOTIFICATIONS
-    // =====================================
+    const order = updatedOrder;
 
     if (orderStatus === "Confirmed") {
       await createNotification({
@@ -871,7 +951,7 @@ export const updateOrderStatus = async (req, res) => {
         recipient: order.user,
         type: "ORDER_SHIPPED",
         title: "Your Order Has Been Shipped!",
-        message: `Great news! Your order ${order.orderNumber} has been shipped and is on its way to you.`,
+        message: `Your order ${order.orderNumber} has been shipped and is on its way to you.`,
         link: "/my-orders",
         relatedOrder: order._id,
       });
@@ -889,14 +969,20 @@ export const updateOrderStatus = async (req, res) => {
           relatedOrder: order._id,
         });
       } catch (notificationError) {
-        console.error("Order Delivered Notification Error:", notificationError);
+        console.error(
+          "Order Delivered Notification Error:",
+          notificationError,
+        );
       }
 
       if (isNewDelivery) {
         try {
           await sendOrderDeliveredEmail(order);
         } catch (emailError) {
-          console.error("Order Delivered Email Error:", emailError);
+          console.error(
+            "Order Delivered Email Error:",
+            emailError,
+          );
         }
       }
     }
@@ -909,12 +995,17 @@ export const updateOrderStatus = async (req, res) => {
   } catch (error) {
     console.error("Update Order Status Error:", error);
 
-    return res.status(500).json({
+    return res.status(
+      error.message === "Order not found." ? 404 : 400,
+    ).json({
       success: false,
-      message: "Failed to update order status.",
+      message: error.message || "Failed to update order status.",
     });
+  } finally {
+    await session.endSession();
   }
 };
+
 
 // ==========================================
 // 8. CANCEL ORDER

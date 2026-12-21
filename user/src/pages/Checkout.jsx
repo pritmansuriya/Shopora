@@ -1,5 +1,5 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
@@ -13,6 +13,9 @@ import {
     X,
     CheckCircle,
     Loader2,
+    Wallet,
+    Gift,
+    Coins,
 } from "lucide-react";
 
 import toast from "react-hot-toast";
@@ -29,10 +32,22 @@ const Checkout = () => {
     const [submitting, setSubmitting] = useState(false);
     const [applyingCoupon, setApplyingCoupon] = useState(false);
 
+    // Coupon states
     const [couponInput, setCouponInput] = useState("");
     const [appliedCoupon, setAppliedCoupon] = useState(null);
     const [couponDiscount, setCouponDiscount] = useState(0);
 
+    // Wallet states
+    const [wallet, setWallet] = useState(null);
+    const [loadingWallet, setLoadingWallet] = useState(true);
+    const [useWalletBalance, setUseWalletBalance] = useState(false);
+
+    // Reward points states
+    const [rewardPointsInput, setRewardPointsInput] = useState("");
+    const [applyingReward, setApplyingReward] = useState(false);
+    const [appliedReward, setAppliedReward] = useState(null);
+
+    // Delivery form
     const [form, setForm] = useState({
         fullName: user?.name || "",
         email: user?.email || "",
@@ -43,19 +58,104 @@ const Checkout = () => {
         postalCode: "",
     });
 
-    // Keep shipping calculation aligned with backend.
+    // ==========================================
+    // PRICE CALCULATIONS
+    // ==========================================
+
     const shipping = subtotal >= 999 ? 0 : 50;
 
-    // Calculate the displayed total.
+    // Reward points are calculated after coupon discount.
+    const rewardEligibleAmount = Math.max(
+        0,
+        subtotal - couponDiscount
+    );
+
+    const walletDiscount = Number(
+        appliedReward?.walletDiscount || 0
+    );
+
+    // Amount after coupon and reward-points discounts.
+    const amountBeforeWallet = Math.max(
+        0,
+        subtotal + shipping - couponDiscount - walletDiscount
+    );
+
+    // Wallet balance is used only when the customer opts in.
+    const availableWalletBalance = Number(
+        wallet?.balance || 0
+    );
+
+    const walletAmountUsed = loadingWallet || !useWalletBalance
+        ? 0
+        : Math.min(availableWalletBalance, amountBeforeWallet);
+
+    // Final amount payable by customer.
     const total = Math.max(
         0,
-        subtotal + shipping - couponDiscount
+        amountBeforeWallet - walletAmountUsed
     );
 
     const formatPrice = (amount) =>
         Number(amount || 0).toLocaleString("en-IN", {
+            minimumFractionDigits: 0,
             maximumFractionDigits: 2,
         });
+
+    // ==========================================
+    // FETCH WALLET
+    // ==========================================
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchWallet = async () => {
+            if (!user) {
+                setWallet(null);
+                setLoadingWallet(false);
+                return;
+            }
+
+            setLoadingWallet(true);
+
+            try {
+                const response = await api.get("/wallet");
+
+                if (!response.data?.success) {
+                    throw new Error(
+                        response.data?.message ||
+                        "Unable to load wallet."
+                    );
+                }
+
+                if (!cancelled) {
+                    setWallet(response.data.wallet);
+                }
+            } catch (error) {
+                console.error(
+                    "Wallet fetch error:",
+                    error.response?.data || error
+                );
+
+                if (!cancelled) {
+                    setWallet(null);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingWallet(false);
+                }
+            }
+        };
+
+        fetchWallet();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [user]);
+
+    // ==========================================
+    // FORM HANDLING
+    // ==========================================
 
     const handleChange = (e) => {
         setForm((prev) => ({
@@ -64,7 +164,10 @@ const Checkout = () => {
         }));
     };
 
-    // Apply coupon
+    // ==========================================
+    // COUPON HANDLING
+    // ==========================================
+
     const handleApplyCoupon = async () => {
         const code = couponInput.trim().toUpperCase();
 
@@ -74,7 +177,9 @@ const Checkout = () => {
         }
 
         if (appliedCoupon) {
-            toast.error("Remove the current coupon before applying another.");
+            toast.error(
+                "Remove the current coupon before applying another."
+            );
             return;
         }
 
@@ -93,23 +198,35 @@ const Checkout = () => {
 
             if (!response.data?.success) {
                 throw new Error(
-                    response.data?.message || "Invalid coupon code."
+                    response.data?.message ||
+                    "Invalid coupon code."
                 );
             }
 
-            const discount = Number(response.data.discountAmount);
+            const discount = Number(
+                response.data.discountAmount
+            );
 
             if (!Number.isFinite(discount) || discount <= 0) {
-                throw new Error("This coupon does not provide a valid discount.");
+                throw new Error(
+                    "This coupon does not provide a valid discount."
+                );
             }
 
             setCouponDiscount(discount);
+
             setAppliedCoupon({
                 code,
                 discount,
             });
 
-            toast.success(`Coupon ${code} applied successfully!`);
+            // Reset previous reward preview.
+            setAppliedReward(null);
+            setRewardPointsInput("");
+
+            toast.success(
+                `Coupon ${code} applied successfully!`
+            );
         } catch (error) {
             console.error(
                 "Coupon validation error:",
@@ -129,14 +246,135 @@ const Checkout = () => {
         }
     };
 
-    // Remove applied coupon
     const handleRemoveCoupon = () => {
         setAppliedCoupon(null);
         setCouponDiscount(0);
         setCouponInput("");
 
+        setAppliedReward(null);
+        setRewardPointsInput("");
+
         toast.success("Coupon removed.");
     };
+
+    // ==========================================
+    // REWARD POINTS HANDLING
+    // ==========================================
+
+    const handleApplyRewardPoints = async () => {
+        const points = Number(rewardPointsInput);
+
+        if (
+            !Number.isSafeInteger(points) ||
+            points <= 0
+        ) {
+            toast.error(
+                "Please enter a valid number of reward points."
+            );
+            return;
+        }
+
+        if (!wallet) {
+            toast.error(
+                "Wallet information is not available."
+            );
+            return;
+        }
+
+        if (points > Number(wallet.pointsBalance || 0)) {
+            toast.error(
+                "You do not have enough reward points."
+            );
+            return;
+        }
+
+        if (rewardEligibleAmount <= 0) {
+            toast.error(
+                "Your eligible order amount is invalid."
+            );
+            return;
+        }
+
+        setApplyingReward(true);
+
+        try {
+            const response = await api.post(
+                "/wallet/redeem-points",
+                {
+                    requestedPoints: points,
+                    orderAmount: rewardEligibleAmount,
+                }
+            );
+
+            if (!response.data?.success) {
+                throw new Error(
+                    response.data?.message ||
+                    "Unable to apply reward points."
+                );
+            }
+
+            const result = response.data;
+
+            const pointsToRedeem = Number(
+                result.pointsToRedeem
+            );
+
+            const discount = Number(
+                result.walletDiscount
+            );
+
+            if (
+                !Number.isSafeInteger(pointsToRedeem) ||
+                pointsToRedeem <= 0 ||
+                !Number.isFinite(discount) ||
+                discount <= 0 ||
+                pointsToRedeem > Number(wallet.pointsBalance || 0) ||
+                discount > rewardEligibleAmount
+            ) {
+                throw new Error(
+                    "The server returned an invalid reward redemption."
+                );
+            }
+
+            setAppliedReward({
+                pointsToRedeem,
+                walletDiscount: discount,
+                remainingPoints: Number(
+                    result.remainingPoints
+                ),
+            });
+
+            toast.success(
+                "Reward points applied successfully!"
+            );
+        } catch (error) {
+            console.error(
+                "Reward points error:",
+                error.response?.data || error
+            );
+
+            toast.error(
+                error.response?.data?.message ||
+                error.message ||
+                "Unable to apply reward points."
+            );
+
+            setAppliedReward(null);
+        } finally {
+            setApplyingReward(false);
+        }
+    };
+
+    const handleRemoveRewardPoints = () => {
+        setAppliedReward(null);
+        setRewardPointsInput("");
+
+        toast.success("Reward points removed.");
+    };
+
+    // ==========================================
+    // PLACE ORDER
+    // ==========================================
 
     const handlePlaceOrder = async (e) => {
         e.preventDefault();
@@ -148,13 +386,18 @@ const Checkout = () => {
         }
 
         if (!user) {
-            toast.error("Please login before placing an order.");
+            toast.error(
+                "Please login before placing an order."
+            );
             navigate("/login");
             return;
         }
 
         const orderItems = cart.map((item) => ({
-            product: item._id || item.id || item.product?._id,
+            product:
+                item._id ||
+                item.id ||
+                item.product?._id,
             quantity: Number(item.quantity),
         }));
 
@@ -199,15 +442,26 @@ const Checkout = () => {
                 paymentMethod: "COD",
                 customerNote: "",
 
-                // Backend revalidates this coupon during order creation.
+                // Backend revalidates the coupon.
                 couponCode: appliedCoupon?.code || "",
+
+                // Backend must validate and deduct these points
+                // inside the order transaction.
+                redeemPoints:
+                    appliedReward?.pointsToRedeem || 0,
+
+                useWalletBalance,
             };
 
-            const response = await api.post("/orders", payload);
+            const response = await api.post(
+                "/orders",
+                payload
+            );
 
             if (!response.data?.success) {
                 throw new Error(
-                    response.data?.message || "Unable to place your order."
+                    response.data?.message ||
+                    "Unable to place your order."
                 );
             }
 
@@ -238,12 +492,21 @@ const Checkout = () => {
         }
     };
 
+    // ==========================================
+    // INPUT STYLE
+    // ==========================================
+
     const inputClass =
         "w-full rounded-xl border border-gray-200 bg-[#FAF9F6] px-4 py-3 text-sm outline-none transition focus:border-[#BD9567] focus:ring-2 focus:ring-[#BD9567]/15";
+
+    // ==========================================
+    // EMPTY CART
+    // ==========================================
 
     if (!cart?.length) {
         return (
             <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
+
                 <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#F3E8DA] text-[#9A7048]">
                     <ShoppingBag size={30} />
                 </div>
@@ -266,8 +529,13 @@ const Checkout = () => {
         );
     }
 
+    // ==========================================
+    // CHECKOUT UI
+    // ==========================================
+
     return (
         <div className="min-h-screen bg-[#F8F6F2] px-4 py-8 sm:px-6 lg:px-8">
+
             <div className="mx-auto max-w-6xl">
 
                 <Link
@@ -297,12 +565,14 @@ const Checkout = () => {
                     className="grid gap-8 lg:grid-cols-[1fr_380px]"
                 >
 
-                    {/* Delivery Information */}
+                    {/* DELIVERY INFORMATION */}
+
                     <div className="space-y-6">
 
                         <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
 
                             <div className="mb-6 flex items-center gap-3">
+
                                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F3E8DA] text-[#9A7048]">
                                     <MapPin size={20} />
                                 </div>
@@ -316,6 +586,7 @@ const Checkout = () => {
                                         Where should we deliver your order?
                                     </p>
                                 </div>
+
                             </div>
 
                             <div className="grid gap-4 sm:grid-cols-2">
@@ -428,10 +699,12 @@ const Checkout = () => {
                             </div>
                         </section>
 
-                        {/* Payment Method */}
+                        {/* PAYMENT METHOD */}
+
                         <section className="rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
 
                             <div className="flex items-center gap-3">
+
                                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-green-50 text-green-600">
                                     <ShieldCheck size={20} />
                                 </div>
@@ -445,9 +718,11 @@ const Checkout = () => {
                                         Choose how you want to pay.
                                     </p>
                                 </div>
+
                             </div>
 
                             <div className="mt-5 rounded-2xl border-2 border-[#BD9567] bg-[#FAF7F2] p-4">
+
                                 <div className="flex items-center gap-3">
 
                                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#9A7048]">
@@ -465,22 +740,28 @@ const Checkout = () => {
                                     </div>
 
                                     <div className="ml-auto h-4 w-4 rounded-full border-[5px] border-[#BD9567]" />
+
                                 </div>
+
                             </div>
 
                             <p className="mt-4 text-xs leading-5 text-gray-400">
                                 Payment is collected when your order is delivered.
                             </p>
+
                         </section>
 
                     </div>
 
-                    {/* Order Summary */}
+                    {/* ORDER SUMMARY */}
+
                     <aside className="h-fit rounded-3xl border border-gray-100 bg-white p-6 shadow-sm lg:sticky lg:top-6">
 
                         <h2 className="text-lg font-bold text-[#171717]">
                             Order Summary
                         </h2>
+
+                        {/* CART PRODUCTS */}
 
                         <div className="mt-5 space-y-4">
 
@@ -489,6 +770,7 @@ const Checkout = () => {
                                     key={item._id || item.id}
                                     className="flex gap-3"
                                 >
+
                                     <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#F8F6F2]">
                                         <img
                                             src={getImageUrl(
@@ -500,6 +782,7 @@ const Checkout = () => {
                                     </div>
 
                                     <div className="min-w-0 flex-1">
+
                                         <p className="line-clamp-2 text-sm font-semibold text-[#171717]">
                                             {item.name}
                                         </p>
@@ -509,20 +792,225 @@ const Checkout = () => {
                                         </p>
 
                                         <p className="mt-2 text-sm font-semibold text-[#171717]">
-                                            ₹{formatPrice(item.price * item.quantity)}
+                                            ₹{formatPrice(
+                                                item.price * item.quantity
+                                            )}
                                         </p>
+
                                     </div>
+
                                 </div>
                             ))}
 
                         </div>
 
-                        {/* Coupon Section */}
+                        <div className="my-5 border-t border-dashed border-gray-200" />
+
+                        {/* SHOPORA WALLET */}
+
+                        <div className="rounded-2xl border border-[#E8D9C5] bg-[#FAF7F2] p-4">
+
+                            <div className="flex items-center gap-3">
+
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#9A7048]">
+                                    <Wallet size={20} />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-sm font-bold text-[#171717]">
+                                        Shopora Wallet
+                                    </h3>
+
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Available wallet balance
+                                    </p>
+                                </div>
+
+                                <div className="text-right">
+                                    <p className="text-lg font-bold text-[#9A7048]">
+                                        {loadingWallet
+                                            ? "..."
+                                            : `₹${formatPrice(wallet?.balance || 0)}`}
+                                    </p>
+                                </div>
+
+                            </div>
+
+                            {!loadingWallet && Number(wallet?.balance || 0) > 0 && (
+                                <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[#E8D9C5] bg-white p-3">
+                                    <input
+                                        type="checkbox"
+                                        checked={useWalletBalance}
+                                        onChange={(event) =>
+                                            setUseWalletBalance(event.target.checked)
+                                        }
+                                        disabled={amountBeforeWallet <= 0}
+                                        className="mt-1 h-4 w-4 accent-[#9A7048]"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm font-semibold text-[#171717]">
+                                            Use wallet balance for this order
+                                        </span>
+                                        <span className="mt-1 block text-xs text-gray-500">
+                                            {useWalletBalance
+                                                ? `₹${formatPrice(walletAmountUsed)} will be applied at checkout.`
+                                                : `You can use up to ₹${formatPrice(
+                                                    Math.min(availableWalletBalance, amountBeforeWallet)
+                                                )} from your wallet.`}
+                                        </span>
+                                    </span>
+                                </label>
+                            )}
+
+                            <div className="my-4 border-t border-[#E8D9C5]" />
+
+                            {/* REWARD POINTS */}
+
+                            <div className="flex items-center gap-3">
+
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#9A7048]">
+                                    <Gift size={20} />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-sm font-bold text-[#171717]">
+                                        Reward Points
+                                    </h3>
+
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Your available reward points
+                                    </p>
+                                </div>
+
+                                <div className="text-right">
+                                    <p className="text-lg font-bold text-[#9A7048]">
+                                        {loadingWallet
+                                            ? "..."
+                                            : Number(
+                                                wallet?.pointsBalance || 0
+                                            ).toLocaleString("en-IN")}
+                                    </p>
+                                </div>
+
+                            </div>
+
+                            {/* REDEEM POINTS */}
+
+                            <div className="mt-4">
+
+                                {appliedReward ? (
+
+                                    <div className="rounded-xl border border-green-200 bg-green-50 p-3">
+
+                                        <div className="flex items-center justify-between gap-2">
+
+                                            <div>
+                                                <p className="text-sm font-bold text-green-700">
+                                                    Reward Points Applied
+                                                </p>
+
+                                                <p className="mt-1 text-xs text-green-600">
+                                                    {appliedReward.pointsToRedeem} points redeemed
+                                                </p>
+
+                                                <p className="mt-1 text-xs font-semibold text-green-700">
+                                                    Discount: ₹{formatPrice(
+                                                        appliedReward.walletDiscount
+                                                    )}
+                                                </p>
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                onClick={handleRemoveRewardPoints}
+                                                className="flex items-center gap-1 text-xs font-semibold text-red-600"
+                                            >
+                                                <X size={14} />
+                                                Remove
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+
+                                ) : (
+
+                                    <div className="space-y-2">
+
+                                        <label className="block text-xs font-semibold text-gray-700">
+                                            Enter points to redeem
+                                        </label>
+
+                                        <div className="flex gap-2">
+
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                step="1"
+                                                value={rewardPointsInput}
+                                                onChange={(e) =>
+                                                    setRewardPointsInput(
+                                                        e.target.value
+                                                    )
+                                                }
+                                                placeholder="Enter points"
+                                                disabled={
+                                                    loadingWallet ||
+                                                    applyingReward ||
+                                                    !wallet?.pointsBalance
+                                                }
+                                                className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#BD9567] focus:ring-2 focus:ring-[#BD9567]/15 disabled:opacity-50"
+                                            />
+
+                                            <button
+                                                type="button"
+                                                onClick={handleApplyRewardPoints}
+                                                disabled={
+                                                    applyingReward ||
+                                                    loadingWallet ||
+                                                    !rewardPointsInput ||
+                                                    !wallet?.pointsBalance
+                                                }
+                                                className="flex min-w-[85px] items-center justify-center gap-1 rounded-xl bg-[#171717] px-3 py-3 text-xs font-semibold text-white transition hover:bg-[#BD9567] disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {applyingReward ? (
+                                                    <Loader2
+                                                        size={15}
+                                                        className="animate-spin"
+                                                    />
+                                                ) : (
+                                                    "Apply"
+                                                )}
+                                            </button>
+
+                                        </div>
+
+                                        {!loadingWallet &&
+                                            !wallet?.pointsBalance && (
+                                                <p className="text-xs text-gray-500">
+                                                    You don't have any reward points yet.
+                                                </p>
+                                            )}
+
+                                    </div>
+
+                                )}
+
+                            </div>
+
+                        </div>
+
+                        {/* COUPON SECTION */}
+
                         <div className="my-5 border-t border-dashed border-gray-200" />
 
                         <div>
+
                             <div className="mb-3 flex items-center gap-2">
-                                <Tag size={17} className="text-[#9A7048]" />
+                                <Tag
+                                    size={17}
+                                    className="text-[#9A7048]"
+                                />
 
                                 <h3 className="text-sm font-semibold text-[#171717]">
                                     Apply Coupon
@@ -530,9 +1018,13 @@ const Checkout = () => {
                             </div>
 
                             {appliedCoupon ? (
+
                                 <div className="rounded-xl border border-green-200 bg-green-50 p-3">
+
                                     <div className="flex items-center justify-between gap-2">
+
                                         <div className="flex min-w-0 items-center gap-2">
+
                                             <CheckCircle
                                                 size={18}
                                                 className="shrink-0 text-green-600"
@@ -547,6 +1039,7 @@ const Checkout = () => {
                                                     Coupon applied successfully
                                                 </p>
                                             </div>
+
                                         </div>
 
                                         <button
@@ -557,15 +1050,22 @@ const Checkout = () => {
                                             <X size={14} />
                                             Remove
                                         </button>
+
                                     </div>
+
                                 </div>
+
                             ) : (
+
                                 <div className="flex gap-2">
+
                                     <input
                                         type="text"
                                         value={couponInput}
                                         onChange={(e) =>
-                                            setCouponInput(e.target.value.toUpperCase())
+                                            setCouponInput(
+                                                e.target.value.toUpperCase()
+                                            )
                                         }
                                         placeholder="Enter coupon code"
                                         className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-[#FAF9F6] px-3 py-3 text-sm uppercase outline-none transition focus:border-[#BD9567] focus:ring-2 focus:ring-[#BD9567]/15"
@@ -575,22 +1075,32 @@ const Checkout = () => {
                                     <button
                                         type="button"
                                         onClick={handleApplyCoupon}
-                                        disabled={applyingCoupon || !couponInput.trim()}
+                                        disabled={
+                                            applyingCoupon ||
+                                            !couponInput.trim()
+                                        }
                                         className="flex min-w-[85px] items-center justify-center gap-1 rounded-xl bg-[#171717] px-3 py-3 text-xs font-semibold text-white transition hover:bg-[#BD9567] disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         {applyingCoupon ? (
-                                            <Loader2 size={15} className="animate-spin" />
+                                            <Loader2
+                                                size={15}
+                                                className="animate-spin"
+                                            />
                                         ) : (
                                             "Apply"
                                         )}
                                     </button>
+
                                 </div>
+
                             )}
+
                         </div>
 
                         <div className="my-5 border-t border-dashed border-gray-200" />
 
-                        {/* Price Details */}
+                        {/* PRICE DETAILS */}
+
                         <div className="space-y-3 text-sm">
 
                             <div className="flex justify-between text-gray-500">
@@ -611,25 +1121,57 @@ const Checkout = () => {
                                             : "font-medium text-[#171717]"
                                     }
                                 >
-                                    {shipping === 0 ? "FREE" : `₹${formatPrice(shipping)}`}
+                                    {shipping === 0
+                                        ? "FREE"
+                                        : `₹${formatPrice(shipping)}`}
                                 </span>
                             </div>
 
                             {shipping > 0 && (
                                 <p className="rounded-lg bg-[#FAF7F2] p-3 text-xs text-[#9A7048]">
-                                    Add ₹{formatPrice(999 - subtotal)} more for free shipping.
+                                    Add ₹{formatPrice(
+                                        999 - subtotal
+                                    )} more for free shipping.
                                 </p>
                             )}
 
                             {couponDiscount > 0 && (
                                 <div className="flex justify-between text-green-600">
+
                                     <span>
                                         Coupon Discount
-                                        {appliedCoupon && ` (${appliedCoupon.code})`}
+                                        {appliedCoupon &&
+                                            ` (${appliedCoupon.code})`}
                                     </span>
 
                                     <span className="font-semibold">
                                         -₹{formatPrice(couponDiscount)}
+                                    </span>
+
+                                </div>
+                            )}
+
+                            {walletDiscount > 0 && (
+                                <div className="flex justify-between text-green-600">
+
+                                    <span>
+                                        Reward Points Discount
+                                        ({appliedReward?.pointsToRedeem} points)
+                                    </span>
+
+                                    <span className="font-semibold">
+                                        -₹{formatPrice(walletDiscount)}
+                                    </span>
+
+                                </div>
+                            )}
+
+                            {walletAmountUsed > 0 && (
+                                <div className="flex justify-between text-green-600">
+                                    <span>Shopora Wallet</span>
+
+                                    <span className="font-semibold">
+                                        -₹{formatPrice(walletAmountUsed)}
                                     </span>
                                 </div>
                             )}
@@ -645,21 +1187,37 @@ const Checkout = () => {
                             </div>
 
                             <p className="text-xs text-gray-400">
-                                Final amount is verified by the server when your order is placed.
+                                Wallet balance, coupon discounts, and reward points are verified by the server when you order is placed.
                             </p>
 
                         </div>
 
+                        {/* PLACE ORDER */}
+
                         <button
                             type="submit"
-                            disabled={submitting || applyingCoupon}
+                            disabled={
+                                submitting ||
+                                applyingCoupon ||
+                                applyingReward ||
+                                loadingWallet
+                            }
                             className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#171717] py-4 text-sm font-semibold text-white transition hover:bg-[#BD9567] disabled:cursor-not-allowed disabled:opacity-60"
                         >
-                            <PackageCheck size={18} />
+
+                            {submitting ? (
+                                <Loader2
+                                    size={18}
+                                    className="animate-spin"
+                                />
+                            ) : (
+                                <PackageCheck size={18} />
+                            )}
 
                             {submitting
                                 ? "Placing order..."
                                 : "Place Order"}
+
                         </button>
 
                         <div className="mt-4 flex items-center justify-center gap-2 text-xs text-gray-400">
@@ -670,7 +1228,9 @@ const Checkout = () => {
                     </aside>
 
                 </form>
+
             </div>
+
         </div>
     );
 };

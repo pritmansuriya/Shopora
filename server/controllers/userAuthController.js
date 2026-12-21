@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
 import User from "../models/User.js";
+import { awardRegistrationBonus } from "../services/walletService.js";
 
 const COKKIE_NAME = "shoporaUserToken";
 
@@ -102,6 +103,10 @@ export const registerUser = async (req, res) => {
       phone: phone?.trim() || "",
       password: hashedPassword,
       role: "user",
+    });
+
+    await awardRegistrationBonus({
+      userId: user._id,
     });
 
     return res.status(201).json({

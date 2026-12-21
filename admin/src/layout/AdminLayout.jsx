@@ -10,6 +10,7 @@ import {
     TicketPercent,
     Bell,
     RotateCcw,
+    Wallet,
 } from "lucide-react";
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -63,6 +64,11 @@ const AdminLayout = () => {
             name: "Coupons",
             path: "/admin/coupons",
             icon: TicketPercent,
+        },
+        {
+            name: "Wallet Management",
+            path: "/admin/wallet",
+            icon: Wallet,
         },
         {
             name: "Settings",

@@ -279,9 +279,12 @@ PORT=5000
 MONGODB_URI=your_production_mongodb_uri
 CLIENT_URL=your_user_frontend_url
 ADMIN_URL=your_admin_frontend_url
+RESEND_API_KEY=your_resend_api_key
+EMAIL_FROM=Shopora <orders@your-verified-domain.com>
 ```
 
 Configure CORS to allow both deployed frontend origins and enable credentials.
+Verify the sender domain in Resend before using it for customer order emails.
 
 For cross-site authentication cookies in production, use:
 - `httpOnly: true`

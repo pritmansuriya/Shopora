@@ -15,14 +15,15 @@ import AdminDashboard from "./pages/AdminDashboard";
 import Products from "./pages/Products";
 import Orders from "./pages/Orders";
 import Customers from "./pages/Customers";
-
-import AdminLayout from "./layout/AdminLayout";
-
-import { Toaster } from "react-hot-toast";
 import Settings from "./pages/Settings";
 import Coupons from "./pages/Coupon";
 import Notifications from "./pages/Notifications";
 import Returns from "./pages/Returns";
+import WalletManagement from "./pages/walletManagement";
+
+import AdminLayout from "./layout/AdminLayout";
+
+import { Toaster } from "react-hot-toast";
 
 const ProtectedAdminLayout = () => (
     <AdminProtectedRoute>
@@ -68,16 +69,19 @@ const App = () => {
                             }
                         />
 
+                        {/* Dashboard */}
                         <Route
                             path="dashboard"
                             element={<AdminDashboard />}
                         />
 
+                        {/* Products */}
                         <Route
                             path="products"
                             element={<Products />}
                         />
 
+                        {/* Orders */}
                         <Route
                             path="orders"
                             element={<Orders />}
@@ -88,27 +92,34 @@ const App = () => {
                             path="customers"
                             element={<Customers />}
                         />
-                        
+
+                        {/* Returns */}
                         <Route
                             path="returns"
-                            element= {<Returns />}
+                            element={<Returns />}
                         />
 
-                        {/* Coupons Managment */}
-                        <Route 
+                        {/* Coupons */}
+                        <Route
                             path="coupons"
-                            element= {<Coupons />} 
+                            element={<Coupons />}
                         />
 
-                        {/* Setting  */}
+                        {/* Wallet Management */}
+                        <Route
+                            path="wallet"
+                            element={<WalletManagement />}
+                        />
+
+                        {/* Settings */}
                         <Route
                             path="settings"
-                            element= {<Settings />} 
+                            element={<Settings />}
                         />
 
                         {/* Notifications */}
                         <Route
-                            path = "notifications"
+                            path="notifications"
                             element={<Notifications />}
                         />
 

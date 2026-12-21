@@ -1,6 +1,10 @@
+
 import mongoose from "mongoose";
 
-// Order item schema
+// ==========================================
+// ORDER ITEM SCHEMA
+// ==========================================
+
 const orderItemSchema = new mongoose.Schema(
   {
     product: {
@@ -35,23 +39,66 @@ const orderItemSchema = new mongoose.Schema(
   { _id: false },
 );
 
-// Shipping address schema
+// ==========================================
+// SHIPPING ADDRESS SCHEMA
+// ==========================================
+
 const shippingAddressSchema = new mongoose.Schema(
   {
-    fullName: { type: String, required: true, trim: true },
-    phone: { type: String, required: true, trim: true },
-    email: { type: String, trim: true, lowercase: true, default: "" },
-    addressLine1: { type: String, required: true, trim: true },
-    addressLine2: { type: String, trim: true, default: "" },
-    city: { type: String, required: true, trim: true },
-    state: { type: String, required: true, trim: true },
-    postalCode: { type: String, required: true, trim: true },
-    country: { type: String, default: "India", trim: true },
+    fullName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    phone: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
+    addressLine1: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    addressLine2: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    city: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    state: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    postalCode: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    country: {
+      type: String,
+      default: "India",
+      trim: true,
+    },
   },
   { _id: false },
 );
 
-// Order status history
+// ==========================================
+// ORDER STATUS HISTORY
+// ==========================================
+
 const statusHistorySchema = new mongoose.Schema(
   {
     status: {
@@ -84,7 +131,10 @@ const statusHistorySchema = new mongoose.Schema(
   { _id: false },
 );
 
-// Return request schema
+// ==========================================
+// RETURN REQUEST SCHEMA
+// ==========================================
+
 const returnRequestSchema = new mongoose.Schema(
   {
     returnNumber: {
@@ -128,7 +178,7 @@ const returnRequestSchema = new mongoose.Schema(
         "Damaged Product",
         "Wrong Product",
         "Product Not as Described",
-        "Quantity Issue",
+        "Quality Issue",
         "Size or Fit Issue",
         "Other",
       ],
@@ -151,10 +201,14 @@ const returnRequestSchema = new mongoose.Schema(
         "Pickup Scheduled",
         "Received",
         "Inspected",
-        "completed",
+        "Completed",
       ],
       default: "Requested",
     },
+
+    // ======================================
+    // REFUND INFORMATION
+    // ======================================
 
     refundAmount: {
       type: Number,
@@ -164,11 +218,52 @@ const returnRequestSchema = new mongoose.Schema(
 
     refundStatus: {
       type: String,
-      enum: ["Not Applicable", "Pending", "Processing", "Refunded", "Failed"],
+      enum: [
+        "Not Applicable",
+        "Pending",
+        "Processing",
+        "Refunded",
+        "Failed",
+      ],
       default: "Not Applicable",
     },
 
-    admiNote: {
+    // Admin chooses refund destination.
+    refundMethod: {
+      type: String,
+      enum: [
+        "Wallet",
+        "Original Payment Method",
+      ],
+      default: null,
+    },
+
+    // True only when money was credited to Shopora Wallet.
+    walletRefunded: {
+      type: Boolean,
+      default: false,
+    },
+
+    // ======================================
+    // REWARD POINT REVERSAL
+    // ======================================
+
+    pointsReversed: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    pointsReversalProcessed: {
+      type: Boolean,
+      default: false,
+    },
+
+    // ======================================
+    // ADMIN INFORMATION
+    // ======================================
+
+    adminNote: {
       type: String,
       trim: true,
       default: "",
@@ -199,7 +294,10 @@ const returnRequestSchema = new mongoose.Schema(
   },
 );
 
-// Main Order Schema
+// ==========================================
+// MAIN ORDER SCHEMA
+// ==========================================
+
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: {
@@ -215,14 +313,22 @@ const orderSchema = new mongoose.Schema(
     },
 
     customer: {
-      name: { type: String, required: true, trim: true },
+      name: {
+        type: String,
+        required: true,
+        trim: true,
+      },
       email: {
         type: String,
         required: true,
         trim: true,
         lowercase: true,
       },
-      phone: { type: String, required: true, trim: true },
+      phone: {
+        type: String,
+        required: true,
+        trim: true,
+      },
     },
 
     items: {
@@ -239,9 +345,27 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
-    subtotal: { type: Number, required: true, min: 0 },
-    shippingCost: { type: Number, default: 0, min: 0 },
-    discount: { type: Number, default: 0, min: 0 },
+    // ======================================
+    // ORDER AMOUNT
+    // ======================================
+
+    subtotal: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+
+    shippingCost: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    discount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
 
     coupon: {
       type: mongoose.Schema.Types.ObjectId,
@@ -256,9 +380,72 @@ const orderSchema = new mongoose.Schema(
       default: "",
     },
 
-    totalAmount: { type: Number, required: true, min: 0 },
+    totalAmount: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
 
-    // Payment information
+    // ======================================
+    // SHOPORA WALLET
+    // ======================================
+
+    // Reward points spent on this order.
+    redeemedPoints: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // Rupee discount generated by redeemed points.
+    walletDiscount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // Actual wallet money used for checkout.
+    walletAmountUsed: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // ======================================
+    // REWARD POINTS
+    // ======================================
+
+    // Points awarded after successful delivery and payment.
+    earnedPoints: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // Eligible merchandise value used for reward calculation.
+    rewardEligibleAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // Total points reversed across all completed returns.
+    rewardPointsReversed: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
+    // Prevents duplicate reward-point awarding.
+    rewardPointsAwardedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // ======================================
+    // PAYMENT INFORMATION
+    // ======================================
+
     paymentMethod: {
       type: String,
       enum: ["COD", "Online"],
@@ -267,11 +454,19 @@ const orderSchema = new mongoose.Schema(
 
     paymentStatus: {
       type: String,
-      enum: ["Pending", "Paid", "Failed", "Refunded"],
+      enum: [
+        "Pending",
+        "Paid",
+        "Failed",
+        "Refunded",
+      ],
       default: "Pending",
     },
 
-    // Order status
+    // ======================================
+    // ORDER STATUS
+    // ======================================
+
     orderStatus: {
       type: String,
       enum: [
@@ -285,7 +480,10 @@ const orderSchema = new mongoose.Schema(
       default: "Pending",
     },
 
-    // Tracking information
+    // ======================================
+    // TRACKING INFORMATION
+    // ======================================
+
     trackingNumber: {
       type: String,
       trim: true,
@@ -319,7 +517,10 @@ const orderSchema = new mongoose.Schema(
       default: null,
     },
 
-    // Status history
+    // ======================================
+    // STATUS HISTORY
+    // ======================================
+
     statusHistory: {
       type: [statusHistorySchema],
       default: () => [
@@ -344,6 +545,10 @@ const orderSchema = new mongoose.Schema(
       default: "",
     },
 
+    // ======================================
+    // RETURN REQUESTS
+    // ======================================
+
     returns: {
       type: [returnRequestSchema],
       default: [],
@@ -354,20 +559,42 @@ const orderSchema = new mongoose.Schema(
   },
 );
 
-// Generate order number
+// ==========================================
+// GENERATE ORDER NUMBER
+// ==========================================
+
 orderSchema.pre("validate", function () {
   if (!this.orderNumber) {
-    const randomPart = Math.floor(100000 + Math.random() * 900000);
+    const randomPart = Math.floor(
+      100000 + Math.random() * 900000,
+    );
 
     this.orderNumber = `SHP-${Date.now()}-${randomPart}`;
   }
 });
 
-// Indexes
-orderSchema.index({ orderStatus: 1, createdAt: -1 });
-orderSchema.index({ "customer.email": 1, createdAt: -1 });
-orderSchema.index({ user: 1, createdAt: -1 });
-orderSchema.index({ user: 1, createdAt: -1 });
+// ==========================================
+// INDEXES
+// ==========================================
+
+orderSchema.index({
+  orderStatus: 1,
+  createdAt: -1,
+});
+
+orderSchema.index({
+  "customer.email": 1,
+  createdAt: -1,
+});
+
+orderSchema.index({
+  user: 1,
+  createdAt: -1,
+});
+
+// ==========================================
+// EXPORT MODEL
+// ==========================================
 
 const Order = mongoose.model("Order", orderSchema);
 

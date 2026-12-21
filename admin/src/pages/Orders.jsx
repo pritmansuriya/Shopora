@@ -950,11 +950,20 @@ const Orders = () => {
                                             <div className="order-detail-products">
                                                 {(selectedOrder.items || []).map((item, index) => {
                                                     const imageUrl = getProductImageUrl(item.image);
+                                                    const productId =
+                                                        typeof item.product === "object" && item.product !== null
+                                                            ? item.product._id || item.product.id
+                                                            : item.product;
+                                                    const itemKey =
+                                                        typeof productId === "string" ||
+                                                            typeof productId === "number"
+                                                            ? `${productId}-${index}`
+                                                            : `order-item-${index}`;
 
                                                     return (
                                                         <div
                                                             className="order-detail-product"
-                                                            key={item._id || item.product || index}
+                                                            key={itemKey}
                                                         >
                                                             <div className="detail-product-image">
                                                                 {imageUrl ? (

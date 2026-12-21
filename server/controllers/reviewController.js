@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import Review from "../models/Review.js";
 import Product from "../models/Product.js";
 import Order from "../models/Order.js";
+import { awardVerifiedReviewBonus } from "../services/walletService.js";
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -98,6 +99,16 @@ export const createReview = async (req, res) => {
       isVerifiedPurchase: true,
       status: "Pending",
     });
+
+    try {
+      await awardVerifiedReviewBonus({
+        userId: req.userId,
+        reviewId: review._id,
+      });
+    }
+    catch (rewardError) {
+      console.error("Review reward points error:", rewardError);
+    }
 
     return res.status(201).json({
       success: true,

@@ -1,6 +1,17 @@
+
 import mongoose from "mongoose";
 import Order from "../models/Order.js";
+
+import {
+  creditWalletRefund,
+  reverseOrderRewardPoints,
+} from "../services/walletService.js";
+
 import createNotification from "../utils/createNotification.js";
+
+// ==========================================
+// CONSTANTS
+// ==========================================
 
 const RETURN_WINDOW_DAYS = 7;
 
@@ -22,208 +33,321 @@ const RETURN_STATUSES = [
   "Completed",
 ];
 
-const REFUND_STATUSES = ["Processing", "Refunded", "Failed"];
+const REFUND_STATUSES = [
+  "Processing",
+  "Refunded",
+  "Failed",
+];
 
-const getUserId = (req) => req.userId || req.user?._id || req.user?.id || null;
+const REFUND_METHODS = [
+  "Wallet",
+  "Original Payment Method",
+];
 
-const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
+// ==========================================
+// COMMON HELPERS
+// ==========================================
 
-const makeReturnNumber = () =>
-  `RET-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+const getUserId = (req) =>
+  req.userId || req.user?._id || req.user?.id || null;
 
-const notifySafely = async (notification) => {
+const getAdminId = (req) =>
+  req.admin?._id || req.admin?.id || req.adminId || null;
+
+const isValidId = (id) =>
+  mongoose.Types.ObjectId.isValid(id);
+
+const makeReturnNumber = () => {
+  const randomPart = Math.floor(
+    100000 + Math.random() * 900000
+  );
+
+  return `RET-${Date.now()}-${randomPart}`;
+};
+
+const roundMoney = (amount) =>
+  Math.round((Number(amount) + Number.EPSILON) * 100) / 100;
+
+const notifySafely = async (notificationData) => {
   try {
-    await createNotification(notification);
+    await createNotification(notificationData);
   } catch (error) {
-    console.error("Return notification error:", error);
+    console.error("Return notification error:", error.message);
   }
 };
 
+const getReturnRequest = (order, returnId) => {
+  if (!order || !returnId) return null;
+
+  return order.returns.id(returnId) || null;
+};
+
+const getReturnResponse = (order, returnRequest) => ({
+  orderId: order._id,
+  orderNumber: order.orderNumber,
+  customer: order.customer,
+  return: returnRequest,
+});
+
 // ==========================================
-// 1. CUSTOMER - REQUEST PRODUCT RETURN
+// CALCULATE REFUND AMOUNT
+// ==========================================
+
+/*
+  Shipping is not refunded.
+
+  Coupon discount and wallet discount are allocated
+  proportionally across the merchandise items.
+
+  This ensures the refund amount is consistent with
+  the reward-eligible merchandise amount.
+*/
+
+const calculateReturnRefund = (order, item, quantity) => {
+  const subtotal = Number(order.subtotal || 0);
+
+  if (subtotal <= 0) {
+    throw new Error("Invalid order subtotal.");
+  }
+
+  const totalDiscount = Math.min(
+    subtotal,
+    Math.max(
+      0,
+      Number(order.discount || 0) +
+        Number(order.walletDiscount || 0)
+    )
+  );
+
+  const eligibleMerchandiseAmount = Math.max(
+    0,
+    subtotal - totalDiscount
+  );
+
+  const itemGrossAmount =
+    Number(item.price || 0) * Number(quantity);
+
+  const refundRatio =
+    eligibleMerchandiseAmount / subtotal;
+
+  return roundMoney(itemGrossAmount * refundRatio);
+};
+
+// ==========================================
+// 1. CUSTOMER REQUEST RETURN
 // POST /api/returns/:orderId
 // ==========================================
 
 export const requestReturn = async (req, res) => {
+  const userId = getUserId(req);
+  const { orderId } = req.params;
+
+  const {
+    productId,
+    quantity,
+    reason,
+    description = "",
+  } = req.body;
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: "Customer authentication required.",
+    });
+  }
+
+  if (!isValidId(orderId) || !isValidId(productId)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order or product ID.",
+    });
+  }
+
+  const requestedQuantity = Number(quantity);
+
+  if (
+    !Number.isInteger(requestedQuantity) ||
+    requestedQuantity < 1
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Please provide a valid return quantity.",
+    });
+  }
+
+  if (!RETURN_REASONS.includes(reason)) {
+    return res.status(400).json({
+      success: false,
+      message: "Please select a valid return reason.",
+    });
+  }
+
+  if (
+    typeof description !== "string" ||
+    description.length > 1000
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Description must not exceed 1000 characters.",
+    });
+  }
+
+  const session = await mongoose.startSession();
+
+  let savedOrder;
+  let savedReturn;
+
   try {
-    const userId = getUserId(req);
-    const { orderId } = req.params;
+    await session.withTransaction(async () => {
+      const order = await Order.findOne({
+        _id: orderId,
+        user: userId,
+      }).session(session);
 
-    const { productId, quantity, reason, description = "" } = req.body;
+      if (!order) {
+        throw new Error("Order not found.");
+      }
 
-    if (!userId) {
-      return res.status(401).json({
-        success: false,
-        message: "Please log in to request a return.",
-      });
-    }
+      if (
+        order.orderStatus !== "Delivered" ||
+        !order.deliveredAt
+      ) {
+        throw new Error(
+          "Only delivered orders can be returned."
+        );
+      }
 
-    if (!isValidId(orderId) || !isValidId(productId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid order or product ID.",
-      });
-    }
+      const returnDeadline =
+        new Date(order.deliveredAt).getTime() +
+        RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-    const requestedQuantity = Number(quantity);
+      if (Date.now() > returnDeadline) {
+        throw new Error(
+          `Returns are allowed only within ${RETURN_WINDOW_DAYS} days of delivery.`
+        );
+      }
 
-    if (!Number.isSafeInteger(requestedQuantity) || requestedQuantity < 1) {
-      return res.status(400).json({
-        success: false,
-        message: "Please provide a valid return quantity.",
-      });
-    }
+      const item = order.items.find(
+        (orderItem) =>
+          String(orderItem.product) === String(productId)
+      );
 
-    if (!RETURN_REASONS.includes(reason)) {
-      return res.status(400).json({
-        success: false,
-        message: "Please select a valid return reason.",
-      });
-    }
+      if (!item) {
+        throw new Error(
+          "This product does not belong to the order."
+        );
+      }
 
-    if (typeof description !== "string" || description.trim().length > 1000) {
-      return res.status(400).json({
-        success: false,
-        message: "Description must be 1000 characters or fewer.",
-      });
-    }
+      const alreadyRequestedQuantity = (
+        order.returns || []
+      ).reduce((total, returnItem) => {
+        if (
+          String(returnItem.product) !== String(productId) ||
+          returnItem.returnStatus === "Rejected"
+        ) {
+          return total;
+        }
 
-    const order = await Order.findOne({
-      _id: orderId,
-      user: userId,
+        return total + Number(returnItem.quantity || 0);
+      }, 0);
+
+      const remainingQuantity =
+        Number(item.quantity) - alreadyRequestedQuantity;
+
+      if (requestedQuantity > remainingQuantity) {
+        throw new Error(
+          `Only ${remainingQuantity} item(s) are available for return.`
+        );
+      }
+
+      const refundAmount = calculateReturnRefund(
+        order,
+        item,
+        requestedQuantity
+      );
+
+      const newReturn = {
+        returnNumber: makeReturnNumber(),
+        product: item.product,
+        productName: item.name,
+        productImage: item.image || "",
+        quantity: requestedQuantity,
+        price: item.price,
+        reason,
+        description: description.trim(),
+        returnStatus: "Requested",
+        refundAmount,
+        refundStatus: "Pending",
+        refundMethod: null,
+        walletRefunded: false,
+        pointsReversed: 0,
+        pointsReversalProcessed: false,
+        requestedAt: new Date(),
+      };
+
+      order.returns.push(newReturn);
+
+      await order.save({ session });
+
+      savedOrder = order;
+      savedReturn = order.returns[
+        order.returns.length - 1
+      ];
     });
 
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: "Order not found.",
-      });
-    }
+    await notifySafely({
+      recipientType: "admin",
+      type: "RETURN_REQUESTED",
+      title: "New Return Request",
+      message: `A customer requested a return for order ${savedOrder.orderNumber}.`,
+      link: "/admin/returns",
+      relatedOrder: savedOrder._id,
+      relatedProduct: savedReturn.product,
+    });
 
-    if (order.orderStatus !== "Delivered" || !order.deliveredAt) {
-      return res.status(400).json({
-        success: false,
-        message: "Only delivered orders can be returned.",
-      });
-    }
-
-    const deliveryDate = new Date(order.deliveredAt);
-    const returnDeadline = new Date(
-      deliveryDate.getTime() + RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000,
-    );
-
-    if (new Date() > returnDeadline) {
-      return res.status(400).json({
-        success: false,
-        message: "The 7-day return period has expired.",
-      });
-    }
-
-    const orderItem = order.items.find(
-      (item) => item.product.toString() === productId,
-    );
-
-    if (!orderItem) {
-      return res.status(404).json({
-        success: false,
-        message: "This product does not belong to the order.",
-      });
-    }
-
-    // Count quantities already requested for this product.
-    // Rejected requests do not reserve return quantity.
-    const alreadyRequested = order.returns
-      .filter(
-        (item) =>
-          item.product.toString() === productId &&
-          item.returnStatus !== "Rejected",
-      )
-      .reduce((total, item) => total + item.quantity, 0);
-
-    const remainingQuantity = orderItem.quantity - alreadyRequested;
-
-    if (requestedQuantity > remainingQuantity) {
-      return res.status(400).json({
-        success: false,
-        message: `You can return only ${remainingQuantity} more item(s).`,
-      });
-    }
-
-    // Allocate the order discount proportionally.
-    // Shipping charges are not included in the product refund.
-    const discountPerItem =
-      order.subtotal > 0
-        ? (order.discount || 0) /
-          order.items.reduce(
-            (total, item) => total + item.price * item.quantity,
-            0,
-          )
-        : 0;
-
-    const refundPerItem = Math.max(0, orderItem.price * (1 - discountPerItem));
-
-    const refundAmount =
-      Math.round(refundPerItem * requestedQuantity * 100) / 100;
-
-    const returnRequest = {
-      returnNumber: makeReturnNumber(),
-      product: orderItem.product,
-      productName: orderItem.name,
-      productImage: orderItem.image || "",
-      quantity: requestedQuantity,
-      price: orderItem.price,
-      reason,
-      description: description.trim(),
-      returnStatus: "Requested",
-      refundAmount,
-      refundStatus: "Pending",
-      requestedAt: new Date(),
-    };
-
-    order.returns.push(returnRequest);
-
-    await order.save();
-
-    const savedReturn = order.returns[order.returns.length - 1];
-
-    await Promise.all([
-      notifySafely({
-        recipientType: "Admin",
-        type: "RETURN_REQUESTED",
-        title: "New Return Request",
-        message: `A return has been requested for order ${order.orderNumber}.`,
-        link: "/admin/returns",
-        relatedOrder: order._id,
-      }),
-
-      notifySafely({
-        recipientType: "User",
-        recipient: order.user,
-        type: "RETURN_REQUESTED",
-        title: "Return Request Submitted",
-        message: `Your return request ${savedReturn.returnNumber} has been submitted.`,
-        link: "/my-orders",
-        relatedOrder: order._id,
-      }),
-    ]);
+    await notifySafely({
+      recipientType: "user",
+      recipient: userId,
+      type: "RETURN_REQUESTED",
+      title: "Return Request Submitted",
+      message: `Your return request ${savedReturn.returnNumber} has been submitted.`,
+      link: "/my-orders",
+      relatedOrder: savedOrder._id,
+      relatedProduct: savedReturn.product,
+    });
 
     return res.status(201).json({
       success: true,
       message: "Return request submitted successfully.",
-      returnRequest: savedReturn,
+      data: getReturnResponse(savedOrder, savedReturn),
     });
   } catch (error) {
     console.error("Request Return Error:", error);
 
-    return res.status(500).json({
+    const clientErrors = [
+      "Order not found.",
+      "Only delivered orders can be returned.",
+      `Returns are allowed only within ${RETURN_WINDOW_DAYS} days of delivery.`,
+      "This product does not belong to the order.",
+      "Invalid order subtotal.",
+    ];
+
+    const isClientError =
+      clientErrors.includes(error.message) ||
+      error.message.startsWith("Only ") ||
+      error.message.startsWith("Returns are allowed");
+
+    return res.status(isClientError ? 400 : 500).json({
       success: false,
-      message: error.message || "Failed to submit return request.",
+      message: error.message || "Unable to submit return request.",
     });
+  } finally {
+    await session.endSession();
   }
 };
 
 // ==========================================
-// 2. CUSTOMER - GET MY RETURN REQUESTS
+// 2. CUSTOMER GET MY RETURNS
 // GET /api/returns/my-returns
 // ==========================================
 
@@ -234,7 +358,7 @@ export const getMyReturns = async (req, res) => {
     if (!userId) {
       return res.status(401).json({
         success: false,
-        message: "Please log in.",
+        message: "Customer authentication required.",
       });
     }
 
@@ -242,167 +366,200 @@ export const getMyReturns = async (req, res) => {
       user: userId,
       "returns.0": { $exists: true },
     })
-      .select("orderNumber returns createdAt")
       .sort({ createdAt: -1 })
+      .select(
+        "orderNumber customer items orderStatus paymentStatus returns createdAt"
+      )
       .lean();
 
-    const returns = orders.flatMap((order) =>
-      (order.returns || []).map((item) => ({
-        ...item,
-        orderId: order._id,
-        orderNumber: order.orderNumber,
-      })),
-    );
+    const returns = [];
 
-    returns.sort((a, b) => new Date(b.requestedAt) - new Date(a.requestedAt));
+    for (const order of orders) {
+      for (const returnRequest of order.returns || []) {
+        returns.push({
+          ...returnRequest,
+          orderId: order._id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.orderStatus,
+          paymentStatus: order.paymentStatus,
+          customer: order.customer,
+        });
+      }
+    }
+
+    returns.sort(
+      (a, b) =>
+        new Date(b.requestedAt || b.createdAt) -
+        new Date(a.requestedAt || a.createdAt)
+    );
 
     return res.status(200).json({
       success: true,
       count: returns.length,
-      returns,
+      data: returns,
     });
   } catch (error) {
     console.error("Get My Returns Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch your return requests.",
+      message: "Unable to fetch your returns.",
     });
   }
 };
 
 // ==========================================
-// 3. ADMIN - GET ALL RETURN REQUESTS
+// 3. ADMIN GET ALL RETURNS
 // GET /api/returns/admin/all
 // ==========================================
 
 export const getAllReturns = async (req, res) => {
   try {
     const {
-      status = "",
-      refundStatus = "",
+      status,
+      refundStatus,
       search = "",
       page = 1,
       limit = 10,
     } = req.query;
 
-    const currentPage = Math.max(1, Number(page) || 1);
-    const pageLimit = Math.min(100, Math.max(1, Number(limit) || 10));
-    const skip = (currentPage - 1) * pageLimit;
+    const pageNumber = Math.max(1, Number(page) || 1);
+    const limitNumber = Math.min(
+      100,
+      Math.max(1, Number(limit) || 10)
+    );
 
-    const filter = {
+    const orders = await Order.find({
       "returns.0": { $exists: true },
-    };
+    })
+      .sort({ createdAt: -1 })
+      .select(
+        "orderNumber customer items orderStatus paymentStatus returns createdAt"
+      )
+      .lean();
+
+    let returns = [];
+
+    for (const order of orders) {
+      for (const returnRequest of order.returns || []) {
+        returns.push({
+          ...returnRequest,
+          orderId: order._id,
+          orderNumber: order.orderNumber,
+          orderStatus: order.orderStatus,
+          paymentStatus: order.paymentStatus,
+          customer: order.customer,
+        });
+      }
+    }
 
     if (status) {
-      filter.returns = {
-        $elemMatch: { returnStatus: status },
-      };
+      returns = returns.filter(
+        (item) => item.returnStatus === status
+      );
     }
 
     if (refundStatus) {
-      filter.returns = {
-        ...filter.returns,
-        $elemMatch: {
-          ...(status ? { returnStatus: status } : {}),
-          refundStatus,
-        },
-      };
+      returns = returns.filter(
+        (item) => item.refundStatus === refundStatus
+      );
     }
 
     if (search.trim()) {
-      const regex = new RegExp(
-        search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-        "i",
-      );
+      const searchText = search.trim().toLowerCase();
 
-      filter.$or = [
-        { orderNumber: regex },
-        { "customer.name": regex },
-        { "customer.email": regex },
-        { "returns.returnNumber": regex },
-        { "returns.productName": regex },
-      ];
+      returns = returns.filter((item) => {
+        const searchable = [
+          item.returnNumber,
+          item.orderNumber,
+          item.productName,
+          item.customer?.name,
+          item.customer?.email,
+          item.customer?.phone,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+
+        return searchable.includes(searchText);
+      });
     }
 
-    const [orders, totalOrders] = await Promise.all([
-      Order.find(filter)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(pageLimit)
-        .lean(),
+    returns.sort(
+      (a, b) =>
+        new Date(b.requestedAt || b.createdAt) -
+        new Date(a.requestedAt || a.createdAt)
+    );
 
-      Order.countDocuments(filter),
-    ]);
+    const total = returns.length;
+    const startIndex = (pageNumber - 1) * limitNumber;
 
-    const returns = orders.flatMap((order) =>
-      (order.returns || [])
-        .filter((item) => {
-          if (status && item.returnStatus !== status) return false;
-          if (refundStatus && item.refundStatus !== refundStatus) return false;
-          return true;
-        })
-        .map((item) => ({
-          ...item,
-          orderId: order._id,
-          orderNumber: order.orderNumber,
-          customer: order.customer,
-          paymentMethod: order.paymentMethod,
-          paymentStatus: order.paymentStatus,
-        })),
+    const paginatedReturns = returns.slice(
+      startIndex,
+      startIndex + limitNumber
     );
 
     return res.status(200).json({
       success: true,
-      returns,
-      pagination: {
-        currentPage,
-        totalPages: Math.ceil(totalOrders / pageLimit),
-        totalOrders,
-        limit: pageLimit,
-      },
+      count: paginatedReturns.length,
+      total,
+      page: pageNumber,
+      limit: limitNumber,
+      totalPages: Math.ceil(total / limitNumber),
+      data: paginatedReturns,
     });
   } catch (error) {
     console.error("Get All Returns Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch return requests.",
+      message: "Unable to fetch return requests.",
     });
   }
 };
 
 // ==========================================
-// 4. ADMIN - APPROVE OR REJECT RETURN
+// 4. ADMIN APPROVE OR REJECT RETURN
 // PATCH /api/returns/admin/:orderId/:returnId
 // ==========================================
 
 export const reviewReturn = async (req, res) => {
+  const { orderId, returnId } = req.params;
+
+  const {
+    status,
+    returnStatus,
+    adminNote = "",
+    refundMethod,
+  } = req.body;
+
+  const selectedStatus = returnStatus || status;
+
+  if (!isValidId(orderId) || !isValidId(returnId)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order or return ID.",
+    });
+  }
+
+  if (!["Approved", "Rejected"].includes(selectedStatus)) {
+    return res.status(400).json({
+      success: false,
+      message: "Status must be Approved or Rejected.",
+    });
+  }
+
+  if (
+    refundMethod &&
+    !REFUND_METHODS.includes(refundMethod)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid refund method.",
+    });
+  }
+
   try {
-    const { orderId, returnId } = req.params;
-    const { action, adminNote = "" } = req.body;
-
-    if (!isValidId(orderId) || !isValidId(returnId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid order or return ID.",
-      });
-    }
-
-    if (!["approve", "reject"].includes(action)) {
-      return res.status(400).json({
-        success: false,
-        message: "Action must be approve or reject.",
-      });
-    }
-
-    if (typeof adminNote !== "string" || adminNote.trim().length > 1000) {
-      return res.status(400).json({
-        success: false,
-        message: "Admin note must be 1000 characters or fewer.",
-      });
-    }
-
     const order = await Order.findById(orderId);
 
     if (!order) {
@@ -412,7 +569,7 @@ export const reviewReturn = async (req, res) => {
       });
     }
 
-    const returnRequest = order.returns.id(returnId);
+    const returnRequest = getReturnRequest(order, returnId);
 
     if (!returnRequest) {
       return res.status(404).json({
@@ -428,79 +585,93 @@ export const reviewReturn = async (req, res) => {
       });
     }
 
-    returnRequest.adminNote = adminNote.trim();
+    if (
+      selectedStatus === "Approved" &&
+      !refundMethod
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select a refund method.",
+      });
+    }
 
-    if (action === "approve") {
-      returnRequest.returnStatus = "Approved";
-      returnRequest.refundStatus = "Pending";
+    returnRequest.returnStatus = selectedStatus;
+    returnRequest.adminNote = String(adminNote).trim();
+
+    if (selectedStatus === "Approved") {
       returnRequest.approvedAt = new Date();
+      returnRequest.refundMethod = refundMethod;
+      returnRequest.refundStatus = "Pending";
     } else {
-      returnRequest.returnStatus = "Rejected";
       returnRequest.refundStatus = "Not Applicable";
-      returnRequest.refundAmount = 0;
+      returnRequest.refundMethod = null;
     }
 
     await order.save();
 
     await notifySafely({
-      recipientType: "User",
+      recipientType: "user",
       recipient: order.user,
-      type: action === "approve" ? "RETURN_APPROVED" : "RETURN_REJECTED",
+      type: "RETURN_UPDATED",
       title:
-        action === "approve"
+        selectedStatus === "Approved"
           ? "Return Request Approved"
           : "Return Request Rejected",
-      message: `Your return request ${returnRequest.returnNumber} has been ${action}d.`,
+      message:
+        selectedStatus === "Approved"
+          ? `Your return request ${returnRequest.returnNumber} has been approved.`
+          : `Your return request ${returnRequest.returnNumber} has been rejected.`,
       link: "/my-orders",
       relatedOrder: order._id,
+      relatedProduct: returnRequest.product,
     });
 
     return res.status(200).json({
       success: true,
-      message: `Return request ${action}d successfully.`,
-      returnRequest,
+      message: `Return request ${selectedStatus.toLowerCase()} successfully.`,
+      data: getReturnResponse(order, returnRequest),
     });
   } catch (error) {
     console.error("Review Return Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to review return request.",
+      message: "Unable to review return request.",
     });
   }
 };
 
 // ==========================================
-// 5. ADMIN - UPDATE RETURN STATUS
+// 5. ADMIN UPDATE RETURN STATUS
 // PATCH /api/returns/admin/:orderId/:returnId/status
 // ==========================================
 
 export const updateReturnStatus = async (req, res) => {
+  const { orderId, returnId } = req.params;
+
+  const {
+    status,
+    returnStatus,
+    adminNote,
+  } = req.body;
+
+  const selectedStatus = returnStatus || status;
+
+  if (!isValidId(orderId) || !isValidId(returnId)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order or return ID.",
+    });
+  }
+
+  if (!RETURN_STATUSES.includes(selectedStatus)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid return status.",
+    });
+  }
+
   try {
-    const { orderId, returnId } = req.params;
-    const { returnStatus, adminNote = "" } = req.body;
-
-    if (!isValidId(orderId) || !isValidId(returnId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid order or return ID.",
-      });
-    }
-
-    if (!RETURN_STATUSES.includes(returnStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid return status.",
-      });
-    }
-
-    if (typeof adminNote !== "string" || adminNote.trim().length > 1000) {
-      return res.status(400).json({
-        success: false,
-        message: "Admin note must be 1000 characters or fewer.",
-      });
-    }
-
     const order = await Order.findById(orderId);
 
     if (!order) {
@@ -510,7 +681,7 @@ export const updateReturnStatus = async (req, res) => {
       });
     }
 
-    const returnRequest = order.returns.id(returnId);
+    const returnRequest = getReturnRequest(order, returnId);
 
     if (!returnRequest) {
       return res.status(404).json({
@@ -519,189 +690,279 @@ export const updateReturnStatus = async (req, res) => {
       });
     }
 
-    const transitions = {
+    const allowedTransitions = {
+      Requested: ["Approved", "Rejected"],
       Approved: ["Pickup Scheduled"],
       "Pickup Scheduled": ["Received"],
       Received: ["Inspected"],
       Inspected: ["Completed"],
+      Rejected: [],
+      Completed: [],
     };
 
-    if (!transitions[returnRequest.returnStatus]?.includes(returnStatus)) {
+    const allowedNextStatuses =
+      allowedTransitions[returnRequest.returnStatus] || [];
+
+    if (!allowedNextStatuses.includes(selectedStatus)) {
       return res.status(400).json({
         success: false,
-        message: `Cannot change return from ${returnRequest.returnStatus} to ${returnStatus}.`,
+        message:
+          `Cannot change return status from ${returnRequest.returnStatus} to ${selectedStatus}.`,
       });
     }
 
     if (
-      returnStatus === "Completed" &&
+      selectedStatus === "Completed" &&
       returnRequest.refundStatus !== "Refunded"
     ) {
       return res.status(400).json({
         success: false,
-        message: "Complete the refund before completing the return.",
+        message:
+          "The refund must be completed before completing the return.",
       });
     }
 
-    returnRequest.returnStatus = returnStatus;
+    returnRequest.returnStatus = selectedStatus;
 
-    if (adminNote.trim()) {
+    if (typeof adminNote === "string") {
       returnRequest.adminNote = adminNote.trim();
     }
 
-    if (returnStatus === "Completed") {
+    if (selectedStatus === "Completed") {
       returnRequest.completedAt = new Date();
     }
 
     await order.save();
 
     await notifySafely({
-      recipientType: "User",
+      recipientType: "user",
       recipient: order.user,
-      type: "RETURN_STATUS_UPDATED",
+      type: "RETURN_UPDATED",
       title: "Return Status Updated",
-      message: `Your return ${returnRequest.returnNumber} is now ${returnStatus}.`,
+      message:
+        `Your return ${returnRequest.returnNumber} is now ${selectedStatus}.`,
       link: "/my-orders",
       relatedOrder: order._id,
+      relatedProduct: returnRequest.product,
     });
 
     return res.status(200).json({
       success: true,
       message: "Return status updated successfully.",
-      returnRequest,
+      data: getReturnResponse(order, returnRequest),
     });
   } catch (error) {
     console.error("Update Return Status Error:", error);
 
     return res.status(500).json({
       success: false,
-      message: "Failed to update return status.",
+      message: "Unable to update return status.",
     });
   }
 };
 
 // ==========================================
-// 6. ADMIN - UPDATE REFUND STATUS
+// 6. ADMIN UPDATE REFUND STATUS
 // PATCH /api/returns/admin/:orderId/:returnId/refund
 // ==========================================
 
 export const updateRefundStatus = async (req, res) => {
+  const { orderId, returnId } = req.params;
+
+  const {
+    refundStatus,
+    status,
+    externalRefundConfirmed = false,
+    adminNote,
+  } = req.body;
+
+  const selectedRefundStatus = refundStatus || status;
+
+  if (!isValidId(orderId) || !isValidId(returnId)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid order or return ID.",
+    });
+  }
+
+  if (!REFUND_STATUSES.includes(selectedRefundStatus)) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid refund status.",
+    });
+  }
+
+  const session = await mongoose.startSession();
+
+  let savedOrder;
+  let savedReturn;
+  let walletRefundAmount = 0;
+  let reversedPoints = 0;
+
   try {
-    const { orderId, returnId } = req.params;
-    const { refundStatus, adminNote = "" } = req.body;
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
 
-    if (!isValidId(orderId) || !isValidId(returnId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid order or return ID.",
-      });
-    }
+      if (!order) {
+        throw new Error("Order not found.");
+      }
 
-    if (!REFUND_STATUSES.includes(refundStatus)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid refund status.",
-      });
-    }
+      const returnRequest = getReturnRequest(order, returnId);
 
-    if (typeof adminNote !== "string" || adminNote.trim().length > 1000) {
-      return res.status(400).json({
-        success: false,
-        message: "Admin note must be 1000 characters or fewer.",
-      });
-    }
+      if (!returnRequest) {
+        throw new Error("Return request not found.");
+      }
 
-    const order = await Order.findById(orderId);
+      if (
+        !["Received", "Inspected"].includes(
+          returnRequest.returnStatus
+        )
+      ) {
+        throw new Error(
+          "Refund can only be processed after the returned product is received."
+        );
+      }
 
-    if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: "Order not found.",
-      });
-    }
+      if (returnRequest.returnStatus === "Rejected") {
+        throw new Error("Rejected returns cannot be refunded.");
+      }
 
-    const returnRequest = order.returns.id(returnId);
+      if (!returnRequest.refundMethod) {
+        throw new Error(
+          "Please select a refund method before processing the refund."
+        );
+      }
 
-    if (!returnRequest) {
-      return res.status(404).json({
-        success: false,
-        message: "Return request not found.",
-      });
-    }
+      if (returnRequest.refundStatus === "Refunded") {
+        throw new Error("This return has already been refunded.");
+      }
 
-    if (!["Received", "Inspected"].includes(returnRequest.returnStatus)) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "The returned product must be received and inspected before refund processing.",
-      });
-    }
+      if (
+        !["Pending", "Processing", "Failed"].includes(
+          returnRequest.refundStatus
+        )
+      ) {
+        throw new Error("This refund cannot be processed.");
+      }
 
-    if (
-      returnRequest.refundStatus === "Refunded" ||
-      returnRequest.refundStatus === "Failed"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "This refund has already been finalized.",
-      });
-    }
+      if (
+        selectedRefundStatus === "Refunded" &&
+        returnRequest.refundMethod === "Original Payment Method" &&
+        externalRefundConfirmed !== true
+      ) {
+        throw new Error(
+          "Confirm the successful external payment refund before marking this refund as completed."
+        );
+      }
 
-    if (
-      refundStatus === "Refunded" &&
-      returnRequest.refundStatus !== "Processing"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Set the refund to Processing before marking it Refunded.",
-      });
-    }
+      if (selectedRefundStatus === "Refunded") {
+        if (Number(returnRequest.refundAmount || 0) <= 0) {
+          throw new Error("Invalid refund amount.");
+        }
 
-    if (
-      refundStatus === "Failed" &&
-      returnRequest.refundStatus !== "Processing"
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Only a processing refund can be marked Failed.",
-      });
-    }
+        // Wallet refund: credit wallet and mark refunded
+        // inside this same MongoDB transaction.
+        if (returnRequest.refundMethod === "Wallet") {
+          if (returnRequest.walletRefunded) {
+            throw new Error(
+              "This return has already been credited to the wallet."
+            );
+          }
 
-    returnRequest.refundStatus = refundStatus;
+          const transaction = await creditWalletRefund({
+            userId: order.user,
+            orderId: order._id,
+            amount: returnRequest.refundAmount,
+            idempotencyKey:
+              `return:${returnRequest._id}:wallet-refund`,
+            session,
+          });
 
-    if (adminNote.trim()) {
-      returnRequest.adminNote = adminNote.trim();
-    }
+          walletRefundAmount = Number(
+            transaction.amount || returnRequest.refundAmount
+          );
 
-    if (refundStatus === "Refunded") {
-      returnRequest.refundCompletedAt = new Date();
-    }
+          returnRequest.walletRefunded = true;
+        }
 
-    await order.save();
+        returnRequest.refundStatus = "Refunded";
+        returnRequest.refundCompletedAt = new Date();
 
-    if (refundStatus === "Refunded") {
-      await notifySafely({
-        recipientType: "User",
-        recipient: order.user,
-        type: "REFUND_COMPLETED",
-        title: "Refund Completed",
-        message: `Your refund of ₹${returnRequest.refundAmount} for ${returnRequest.returnNumber} has been marked completed.`,
-        link: "/my-orders",
-        relatedOrder: order._id,
-      });
-    }
+        // Reverse earned points for this completed refund.
+        reversedPoints = await reverseOrderRewardPoints({
+          order,
+          returnRequest,
+          session,
+        });
+
+        if (typeof adminNote === "string") {
+          returnRequest.adminNote = adminNote.trim();
+        }
+      } else {
+        returnRequest.refundStatus = selectedRefundStatus;
+
+        if (typeof adminNote === "string") {
+          returnRequest.adminNote = adminNote.trim();
+        }
+      }
+
+      await order.save({ session });
+
+      savedOrder = order;
+      savedReturn = returnRequest;
+    });
+
+    await notifySafely({
+      recipientType: "user",
+      recipient: savedOrder.user,
+      type: "REFUND_UPDATED",
+      title:
+        savedReturn.refundStatus === "Refunded"
+          ? "Refund Completed"
+          : "Refund Status Updated",
+      message:
+        savedReturn.refundStatus === "Refunded"
+          ? `Your refund of ₹${Number(savedReturn.refundAmount).toFixed(2)} for return ${savedReturn.returnNumber} has been completed.`
+          : `Your refund for return ${savedReturn.returnNumber} is now ${savedReturn.refundStatus}.`,
+      link: "/my-orders",
+      relatedOrder: savedOrder._id,
+      relatedProduct: savedReturn.product,
+    });
 
     return res.status(200).json({
       success: true,
-      message: `Refund marked as ${refundStatus}.`,
-      returnRequest,
+      message:
+        savedReturn.refundStatus === "Refunded"
+          ? "Refund completed successfully."
+          : "Refund status updated successfully.",
+      data: getReturnResponse(savedOrder, savedReturn),
+      walletRefundAmount,
+      pointsReversed: reversedPoints,
     });
   } catch (error) {
     console.error("Update Refund Status Error:", error);
 
-    return res.status(500).json({
+    const clientErrorMessages = [
+      "Order not found.",
+      "Return request not found.",
+      "Refund can only be processed after the returned product is received.",
+      "Rejected returns cannot be refunded.",
+      "Please select a refund method before processing the refund.",
+      "This return has already been refunded.",
+      "This refund cannot be processed.",
+      "Confirm the successful external payment refund before marking this refund as completed.",
+      "Invalid refund amount.",
+      "This return has already been credited to the wallet.",
+    ];
+
+    const isClientError =
+      clientErrorMessages.includes(error.message);
+
+    return res.status(isClientError ? 400 : 500).json({
       success: false,
-      message: "Failed to update refund status.",
+      message: error.message || "Unable to update refund status.",
     });
+  } finally {
+    await session.endSession();
   }
 };

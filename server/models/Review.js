@@ -58,7 +58,7 @@ const reviewSchema = new mongoose.Schema(
             default: "Pending",
         },
 
-        moderateAt: {
+        moderatedAt: {
             type: Date,
             default: null,
         },

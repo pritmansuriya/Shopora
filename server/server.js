@@ -11,6 +11,8 @@ import connectDB from "./config/db.js";
 
 // Routes
 import adminAuthRoutes from "./routes/adminAuthRoutes.js";
+import adminWalletRoutes from "./routes/adminWalletRoutes.js";
+import walletRoutes from "./routes/walletRoutes.js";
 import returnRoutes from "./routes/returnRoutes.js";
 import userAuthRoutes from "./routes/userAuthRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
@@ -170,6 +172,12 @@ app.use("/api/auth", passwordResetRoutes);
 
 // Admin authentication
 app.use("/api/admin/auth", adminAuthRoutes);
+
+// Admin wallet management
+app.use("/api/admin/wallet", adminWalletRoutes);
+
+// Customer wallet
+app.use("/api/wallet", walletRoutes);
 
 // Products
 app.use("/api/products", productRoutes);
