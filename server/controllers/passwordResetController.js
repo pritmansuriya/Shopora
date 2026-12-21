@@ -94,9 +94,9 @@ export const forgotPassword = async (req, res) => {
     // RESEND COOLDOWN
     // =====================================
 
-    if (user.otpLastSentAt) {
+    if (user.resetOtpLastSentAt) {
       const elapsedSeconds =
-        (Date.now() - new Date(user.otpLastSentAt).getTime()) / 1000;
+        (Date.now() - new Date(user.resetOtpLastSentAt).getTime()) / 1000;
 
       if (elapsedSeconds < RESEND_WAIT_SECONDS) {
         const remainingSeconds = Math.ceil(
@@ -121,7 +121,7 @@ export const forgotPassword = async (req, res) => {
       Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000
     );
     user.resetOtpAttempts = 0;
-    user.otpLastSentAt = new Date();
+    user.resetOtpLastSentAt = new Date();
 
     await user.save();
 
@@ -207,7 +207,7 @@ export const forgotPassword = async (req, res) => {
       user.resetOtpHash = undefined;
       user.resetOtpExpires = undefined;
       user.resetOtpAttempts = undefined;
-      user.otpLastSentAt = undefined;
+      user.resetOtpLastSentAt = undefined;
 
       await user.save();
 
@@ -432,7 +432,7 @@ export const resetPassword = async (req, res) => {
     user.resetOtpHash = undefined;
     user.resetOtpExpires = undefined;
     user.resetOtpAttempts = undefined;
-    user.otpLastSentAt = undefined;
+    user.resetOtpLastSentAt = undefined;
     user.resetTokenHash = undefined;
     user.resetTokenExpires = undefined;
 
