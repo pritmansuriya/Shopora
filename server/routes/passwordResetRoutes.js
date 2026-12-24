@@ -6,7 +6,6 @@ import {
   verifyResetOtp,
   resetPassword,
 } from "../controllers/passwordResetController.js";
-import { success } from "zod";
 
 const router = express.Router();
 
