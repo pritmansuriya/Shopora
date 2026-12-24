@@ -1,6 +1,7 @@
 
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { ThemeProvider } from "./context/ThemeContext";
 
 import UserLayout from "./components/layout/UserLayout";
 
@@ -32,21 +33,22 @@ import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 function App() {
     return (
-        <BrowserRouter>
-            <Toaster
-                position="top-right"
-                toastOptions={{
-                    duration: 2500,
-                    style: {
-                        borderRadius: "12px",
-                        background: "#171717",
-                        color: "#fff",
-                    },
-                }}
-            />
+        <ThemeProvider>
+            <BrowserRouter>
+                <Toaster
+                    position="top-right"
+                    toastOptions={{
+                        duration: 2500,
+                        style: {
+                            borderRadius: "12px",
+                            background: "#171717",
+                            color: "#fff",
+                        },
+                    }}
+                />
 
-            <Routes>
-                <Route element={<UserLayout />}>
+                <Routes>
+                    <Route element={<UserLayout />}>
 
                     {/* Public Routes */}
                     <Route path="/" element={<Home />} />
@@ -85,9 +87,10 @@ function App() {
                     {/* Not Found */}
                     <Route path="*" element={<NotFound />} />
 
-                </Route>
-            </Routes>
-        </BrowserRouter>
+                    </Route>
+                </Routes>
+            </BrowserRouter>
+        </ThemeProvider>
     );
 }
 

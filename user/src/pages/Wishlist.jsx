@@ -31,7 +31,7 @@ const Wishlist = () => {
 
     if (!wishlist || wishlist.length === 0) {
         return (
-            <div className="min-h-[70vh] flex items-center justify-center bg-[#F8F6F2] px-4">
+            <div className="min-h-[70vh] flex items-center justify-center bg-[#F8F6F2] px-4 dark:bg-gray-950">
                 <div className="text-center max-w-md">
                     <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center mx-auto mb-6 shadow-sm">
                         <HeartOff size={38} className="text-[#BD9567]" />
@@ -60,10 +60,10 @@ const Wishlist = () => {
     }
 
     return (
-        <div className="min-h-screen bg-white">
+        <div className="min-h-screen bg-white dark:bg-gray-950">
             {/* Header */}
-            <section className="bg-[#F8F6F2] py-14 md:py-20">
-                <div className="max-w-7xl mx-auto px-5 md:px-8">
+            <section className="bg-[#F8F6F2] py-14 md:py-20 dark:bg-gray-900">
+                <div className="mx-auto w-full px-5 md:px-8">
                     <div className="flex items-center gap-2 text-sm text-gray-500 mb-4">
                         <Link to="/" className="hover:text-[#BD9567]">
                             Home
@@ -96,7 +96,7 @@ const Wishlist = () => {
             </section>
 
             {/* Wishlist Products */}
-            <section className="max-w-7xl mx-auto px-5 md:px-8 py-12">
+            <section className="mx-auto w-full px-5 py-12 md:px-8">
                 <div className="flex justify-between items-center mb-8">
                     <h2 className="text-xl font-semibold">
                         Saved Items ({wishlist.length})
@@ -104,7 +104,7 @@ const Wishlist = () => {
 
                     <Link
                         to="/shop"
-                        className="text-sm font-semibold text-[#BD9567] hover:text-black flex items-center gap-2"
+                        className="text-sm font-semibold text-[#BD9567] hover:text-black flex items-center gap-2 dark:hover:text-white"
                     >
                         Continue Shopping
                         <ArrowRight size={16} />
@@ -124,7 +124,7 @@ const Wishlist = () => {
                                 className="group border border-gray-100 rounded-xl overflow-hidden bg-white hover:shadow-xl transition duration-300"
                             >
                                 {/* Image */}
-                                <div className="relative h-64 bg-[#F8F6F2] p-5">
+                                <div className="relative h-64 bg-[#F8F6F2] p-5 dark:bg-gray-800">
                                     <Link to={`/product/${product._id || product.id}`}>
                                         <img
                                             src={getImageUrl(image)}

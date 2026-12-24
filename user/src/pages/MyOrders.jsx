@@ -256,8 +256,8 @@ const MyOrders = () => {
     };
 
     return (
-        <div className="min-h-screen bg-[#F8F6F2] px-4 py-8 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-5xl">
+        <div className="min-h-screen bg-[#F8F6F2] px-4 py-8 sm:px-6 lg:px-8 dark:bg-gray-950">
+            <div className="mx-auto w-full">
 
                 {/* Breadcrumb */}
                 <Link
@@ -462,7 +462,7 @@ const MyOrders = () => {
                                                     .map((item, index) => (
                                                         <div
                                                             key={`${orderKey}-${index}`}
-                                                            className="-ml-2 first:ml-0 h-12 w-12 overflow-hidden rounded-xl border-2 border-white bg-[#F8F6F2]"
+                                                            className="-ml-2 first:ml-0 h-12 w-12 overflow-hidden rounded-xl border-2 border-white bg-[#F8F6F2] dark:bg-gray-800"
                                                         >
                                                             <img
                                                                 src={getImageUrl(item.image)}
@@ -500,7 +500,7 @@ const MyOrders = () => {
 
                                     {/* Expanded details */}
                                     {expanded && (
-                                        <div className="border-t border-gray-100 bg-[#FAF9F6] p-5 sm:p-6">
+                                        <div className="border-t border-gray-100 bg-[#FAF9F6] p-5 sm:p-6 dark:bg-gray-800">
                                             <h4 className="mb-4 font-bold text-[#171717]">
                                                 Order Items
                                             </h4>
@@ -511,7 +511,7 @@ const MyOrders = () => {
                                                         key={`${orderKey}-item-${index}`}
                                                         className="flex flex-col gap-3 rounded-xl border border-gray-100 bg-white p-3 sm:flex-row sm:items-center"
                                                     >
-                                                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F8F6F2]">
+                                                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#F8F6F2] dark:bg-gray-800">
                                                             <img
                                                                 src={getImageUrl(item.image)}
                                                                 alt={item.name}
@@ -737,7 +737,7 @@ const MyOrders = () => {
                                         </div>
 
                                         {returnItem.description && (
-                                            <p className="mt-3 rounded-xl bg-[#FAF9F6] p-3 text-sm text-gray-600">
+                                            <p className="mt-3 rounded-xl bg-[#FAF9F6] p-3 text-sm text-gray-600 dark:bg-gray-800">
                                                 {returnItem.description}
                                             </p>
                                         )}
@@ -817,7 +817,7 @@ const MyOrders = () => {
                             </button>
                         </div>
 
-                        <div className="mt-5 flex items-center gap-3 rounded-2xl bg-[#FAF9F6] p-3">
+                        <div className="mt-5 flex items-center gap-3 rounded-2xl bg-[#FAF9F6] p-3 dark:bg-gray-800">
                             <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white">
                                 <img
                                     src={getImageUrl(selectedItem.image)}

@@ -1,6 +1,7 @@
 import Product from "../models/Product.js";
 import fs from "fs/promises";
 import path from "path";
+import { configureCloudinary } from "../config/cloudinary.js";
 import { getUploadDirectory } from "../utils/uploadDirectory.js";
 import {
   APPAREL_AND_SHOE_CATEGORIES,
@@ -24,10 +25,23 @@ const getImagePath = (url) => {
   return path.join(getUploadDirectory(), "products", filename);
 };
 
-// Delete only locally uploaded images.
+// Delete locally uploaded or Cloudinary images.
 const deleteImageFiles = async (images = []) => {
   for (const image of images) {
     try {
+      if (image.publicId) {
+        const result = await configureCloudinary().uploader.destroy(
+          image.publicId,
+          { resource_type: "image" },
+        );
+
+        if (result.result !== "ok" && result.result !== "not found") {
+          console.error("Cloudinary image deletion failed:", result);
+        }
+
+        continue;
+      }
+
       const imagePath = getImagePath(image.url);
 
       if (!imagePath) continue;
@@ -44,7 +58,8 @@ const deleteImageFiles = async (images = []) => {
 // Convert Multer uploaded images into Product schema format.
 const getUploadedImages = (files = []) => {
   return files.map((file) => ({
-    url: `/uploads/products/${file.filename}`,
+    url: file.path || `/uploads/products/${file.filename}`,
+    ...(file.publicId ? { publicId: file.publicId } : {}),
   }));
 };
 
@@ -503,7 +518,10 @@ export const updateProduct = async (req, res) => {
 
     const uploadedImages = getUploadedImages(req.files);
     const replacedImages = replaceImages
-      ? product.images.map((image) => ({ url: image.url }))
+      ? product.images.map((image) => ({
+          url: image.url,
+          publicId: image.publicId,
+        }))
       : [];
 
     if (replaceImages) {

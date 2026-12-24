@@ -13,11 +13,11 @@ ReactDOM.createRoot(
 ).render(
     <React.StrictMode>
         <AuthProvider>
-        <CartProvider>
-            <WishlistProvider>
-               <App /> 
-            </WishlistProvider>
-        </CartProvider>
+            <CartProvider>
+                <WishlistProvider>
+                    <App />
+                </WishlistProvider>
+            </CartProvider>
         </AuthProvider>
     </React.StrictMode>
 );

@@ -32,7 +32,7 @@ Shopora is a modern, full-stack e-commerce platform built using the MERN stack (
 - Separate admin authentication.
 - Admin dashboard with store statistics.
 - Product management (Create, Read, Update, Delete).
-- Product image uploads using local server storage.
+- Product image uploads using Cloudinary.
 - Product category and inventory management.
 - New arrivals management.
 - Customer management.
@@ -75,6 +75,7 @@ Shopora is a modern, full-stack e-commerce platform built using the MERN stack (
 - JWT
 - Bcrypt.js
 - Multer
+- Cloudinary
 - Cookie Parser
 - Helmet
 - Zod
@@ -148,6 +149,10 @@ ADMIN_JWT_SECRET=your_admin_jwt_secret
 
 CLIENT_URL=http://localhost:5173
 ADMIN_URL=http://localhost:5174
+
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 
 ```
 
@@ -281,6 +286,9 @@ CLIENT_URL=your_user_frontend_url
 ADMIN_URL=your_admin_frontend_url
 RESEND_API_KEY=your_resend_api_key
 EMAIL_FROM=Shopora <orders@your-verified-domain.com>
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
 ```
 
 Configure CORS to allow both deployed frontend origins and enable credentials.

@@ -76,8 +76,8 @@ const NewArrivals = () => {
     };
 
     return (
-        <section className="bg-[#F8F6F2] px-4 py-16 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-7xl">
+        <section className="w-full bg-[#F8F6F2] px-4 py-16 sm:px-6 lg:px-8 dark:bg-gray-950">
+            <div className="mx-auto w-full">
 
                 {/* Section Heading */}
                 <div className="mb-10 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -89,7 +89,7 @@ const NewArrivals = () => {
                             </span>
                         </div>
 
-                        <h2 className="text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl">
+                        <h2 className="text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl dark:text-gray-100">
                             New Arrivals
                         </h2>
 
@@ -101,7 +101,7 @@ const NewArrivals = () => {
 
                     <Link
                         to="/shop"
-                        className="group inline-flex items-center gap-2 text-sm font-semibold text-[#171717] transition hover:text-[#BD9567]"
+                        className="group inline-flex items-center gap-2 text-sm font-semibold text-[#171717] transition hover:text-[#BD9567] dark:text-gray-100"
                     >
                         View All Products
                         <ArrowRight
@@ -157,7 +157,7 @@ const NewArrivals = () => {
                                     className="group"
                                 >
                                     {/* Product Image */}
-                                    <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#EEEAE3]">
+                                    <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-[#EEEAE3] dark:bg-gray-800">
 
                                         {imageUrl ? (
                                             <img
@@ -251,7 +251,7 @@ const NewArrivals = () => {
                     <div className="mt-12 text-center">
                         <Link
                             to="/shop"
-                            className="inline-flex items-center justify-center gap-3 rounded-full border border-[#171717] px-8 py-3.5 text-sm font-semibold text-[#171717] transition hover:bg-[#171717] hover:text-white"
+                            className="inline-flex items-center justify-center gap-3 rounded-full border border-[#171717] px-8 py-3.5 text-sm font-semibold text-[#171717] transition hover:bg-[#171717] hover:text-white dark:border-gray-300 dark:text-gray-100"
                         >
                             Explore All Products
                             <ArrowRight size={17} />

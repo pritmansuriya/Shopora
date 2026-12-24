@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext";
+import ThemeToggle from "../common/ThemeToggle";
 
 const API_URL =
     import.meta.env.VITE_API_URL || "http://localhost:5000/api";
@@ -158,7 +159,7 @@ const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
     };
 
     return (
-        <header className="sticky top-0 z-50 bg-white">
+        <header className="sticky top-0 z-50 bg-white text-gray-900 transition-colors duration-300 dark:bg-gray-900 dark:text-white">
 
 
             {/* Main Navbar */}
@@ -185,15 +186,13 @@ const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
                         <Link
                             to="/"
                             onClick={closeMenu}
-                            className="flex flex-col items-center lg:items-start shrink-0"
+                            className="flex shrink-0 items-center"
                         >
-                            <span className="font-display text-3xl font-bold tracking-wider">
-                                SHOPORA
-                            </span>
-
-                            <span className="text-[9px] tracking-[0.3em] text-[#bd9567] uppercase">
-                                Style your world
-                            </span>
+                            <img
+                                src="/Shopora%20Purple%20Gradient%20Logo%20Transparent.png"
+                                alt="Shopora"
+                                className="h-16 w-40 object-contain sm:h-[72px] sm:w-[190px]"
+                            />
                         </Link>
 
                         {/* Desktop Navigation */}
@@ -218,6 +217,7 @@ const Navbar = ({ cartCount = 0, wishlistCount = 0 }) => {
 
                         {/* Right Actions */}
                         <div className="flex items-center gap-2 sm:gap-4">
+                            <ThemeToggle />
 
                             {/* Search */}
                             <button

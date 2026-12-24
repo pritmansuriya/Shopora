@@ -63,7 +63,7 @@ const Cart = () => {
 
     if (cart.length === 0) {
         return (
-            <div className="min-h-[75vh] bg-[#F8F6F2] flex items-center justify-center px-5">
+            <div className="min-h-[75vh] bg-[#F8F6F2] flex items-center justify-center px-5 dark:bg-gray-950">
                 <div className="text-center max-w-md">
                     <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center mx-auto mb-6 shadow-sm">
                         <ShoppingCart
@@ -95,11 +95,11 @@ const Cart = () => {
     }
 
     return (
-        <div className="min-h-screen bg-white">
+        <div className="min-h-screen bg-white dark:bg-gray-950">
 
             {/* Page Header */}
-            <section className="bg-[#F8F6F2] py-12 md:py-16">
-                <div className="max-w-7xl mx-auto px-5 md:px-8">
+            <section className="bg-[#F8F6F2] py-12 md:py-16 dark:bg-gray-900">
+                <div className="mx-auto w-full px-5 md:px-8">
                     <div className="flex items-center gap-2 text-sm text-gray-500 mb-4">
                         <Link to="/" className="hover:text-[#BD9567]">
                             Home
@@ -125,7 +125,7 @@ const Cart = () => {
             </section>
 
             {/* Cart Content */}
-            <section className="max-w-7xl mx-auto px-5 md:px-8 py-12">
+            <section className="mx-auto w-full px-5 py-12 md:px-8">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
 
                     {/* Products */}
@@ -163,7 +163,7 @@ const Cart = () => {
                                         {/* Image */}
                                         <Link
                                             to={`/product/${id}`}
-                                            className="w-full sm:w-32 h-36 bg-[#F8F6F2] rounded-xl p-4 flex-shrink-0"
+                                            className="w-full sm:w-32 h-36 bg-[#F8F6F2] rounded-xl p-4 flex-shrink-0 dark:bg-gray-800"
                                         >
                                             <img
                                                 src={getImageUrl(image)}
@@ -257,7 +257,7 @@ const Cart = () => {
 
                         <Link
                             to="/shop"
-                            className="inline-flex items-center gap-2 text-sm font-semibold text-[#BD9567] hover:text-black mt-8"
+                            className="inline-flex items-center gap-2 text-sm font-semibold text-[#BD9567] hover:text-black mt-8 dark:hover:text-white"
                         >
                             <ArrowLeft size={17} />
                             Continue Shopping
@@ -266,7 +266,7 @@ const Cart = () => {
 
                     {/* Order Summary */}
                     <aside>
-                        <div className="bg-[#F8F6F2] rounded-2xl p-6 md:p-7 sticky top-24">
+                        <div className="bg-[#F8F6F2] rounded-2xl p-6 md:p-7 sticky top-24 dark:bg-gray-800">
                             <h2 className="text-xl font-display font-bold mb-6">
                                 Order Summary
                             </h2>

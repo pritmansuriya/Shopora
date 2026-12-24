@@ -88,8 +88,14 @@ const AdminLayout = () => {
             <aside className="admin-sidebar">
 
                 <div className="sidebar-brand">
-                    <ShieldCheck size={28} />
-                    <span>SHOPORA</span>
+                    <span className="sidebar-brand-icon">
+                        <ShieldCheck size={21} />
+                    </span>
+                    <img
+                        className="sidebar-brand-logo"
+                        src="/Shopora%20Purple%20Gradient%20Logo%20Transparent.png"
+                        alt="Shopora"
+                    />
                 </div>
 
                 <p className="sidebar-label">
@@ -105,6 +111,7 @@ const AdminLayout = () => {
                                 key={item.path}
                                 to={item.path}
                                 end={item.path === "/admin/dashboard"}
+                                title={item.name}
                                 className={({ isActive }) =>
                                     isActive ? "nav-link active" : "nav-link"
                                 }

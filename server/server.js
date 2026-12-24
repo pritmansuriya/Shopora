@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import path from "path";
 import { fileURLToPath } from "url";
+import fs from "fs";
 
 import connectDB from "./config/db.js";
 
@@ -25,7 +26,9 @@ import {
   userNotificationRoutes,
 } from "./routes/notificationRoutes.js";
 import passwordResetRoutes from "./routes/passwordResetRoutes.js";
+import pushRoutes from "./routes/pushRoutes.js";
 import { getUploadDirectory } from "./utils/uploadDirectory.js";
+import { success } from "zod";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -142,11 +145,55 @@ app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 app.use(cookieParser());
 
-// Static product uploads
+// PRODUCT IMAGE UPLOAD CONFIGURATION
+
+const uploadDirectory = getUploadDirectory();
+
+console.log("==============");
+console.log("SHOPORA UPLOAD CONFIGURATION");
+console.log("Upload Directory:", uploadDirectory);
+console.log(
+    "Products Directory.",
+    path.join(uploadDirectory, "products")
+);
+console.log("==================");
+
+// Serve uploaded images
 app.use(
   "/uploads",
-  express.static(getUploadDirectory())
+  express.static(uploadDirectory, {
+    setHeaders: (res) => {
+      res.setHeader(
+        "Cross-Origin-Resource-Policy",
+        "cross-origin"
+      );
+    },
+  })
 );
+
+// TEMPORARY IMAGE DIAGNOSTIC API
+app.get("/check-upload/:filename", (req, res) => {
+  const filename = path.basename(req.params.filename);
+
+  const imagePath = path.join(
+    uploadDirectory,
+    "products",
+    filename
+  );
+
+  const exists = fs.existsSync(imagePath);
+
+  res.status(200).json({
+    success: true,
+    filename,
+    uploadDirectory,
+    imagePath,
+    exists,
+    message: exists
+        ? "Image file exists"
+        : "Image file not found in upload directory",
+  });
+});
 
 // ==========================================
 // HEALTH CHECK
@@ -203,6 +250,9 @@ app.use("/api/admin/notifications", adminNotificationRoutes);
 // User notifications
 app.use("/api/user/notifications", userNotificationRoutes);
 
+// Push notifications
+app.use("/api/push", pushRoutes);
+
 // ==========================================
 // API NOT FOUND
 // ==========================================
@@ -230,10 +280,11 @@ app.use((err, req, res, next) => {
 
   res.status(err.status || 500).json({
     success: false,
-    message:
+    message: err.publicMessage || (
       process.env.NODE_ENV === "production"
         ? "Internal server error"
-        : err.message,
+        : err.message
+    ),
   });
 });
 

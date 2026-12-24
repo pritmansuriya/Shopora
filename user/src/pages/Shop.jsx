@@ -145,12 +145,12 @@ const Shop = () => {
 
     return (
         <div className="min-h-screen bg-white">
-            <section className="bg-[#f7f4ef] py-14 md:py-20">
+            <section className="bg-[#f7f4ef] py-14 md:py-20 dark:bg-gray-900">
                 <div className="container-page text-center">
                     <p className="text-xs uppercase tracking-[0.25em] text-[#bd9567]">
                         Discover Shopora
                     </p>
-                    <h1 className="font-display text-4xl md:text-6xl mt-3">
+                    <h1 className="font-display text-4xl md:text-6xl mt-3 dark:text-gray-100">
                         Our Collection
                     </h1>
                     <p className="text-gray-500 mt-4">

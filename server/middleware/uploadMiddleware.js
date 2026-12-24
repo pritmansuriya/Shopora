@@ -1,26 +1,75 @@
 import multer from "multer";
-import path from "path";
-import fs from "fs";
-import { getUploadDirectory } from "../utils/uploadDirectory.js";
+import { configureCloudinary } from "../config/cloudinary.js";
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    const uploadPath = path.join(getUploadDirectory(), "products");
+const storage = {
+  _handleFile(req, file, callback) {
+    let completed = false;
+    const complete = (error, fileInfo) => {
+      if (completed) return;
+      completed = true;
+      callback(error, fileInfo);
+    };
 
-    fs.mkdir(uploadPath, { recursive: true }, (error) => {
-      cb(error, uploadPath);
-    });
+    try {
+      const cloudinary = configureCloudinary();
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: "shopora/products",
+          resource_type: "image",
+        },
+        (error, result) => {
+          if (error) {
+            complete(error);
+            return;
+          }
+
+          if (!result?.secure_url || !result.public_id) {
+            complete(new Error("Cloudinary returned incomplete image details."));
+            return;
+          }
+
+          complete(null, {
+            filename: result.public_id,
+            path: result.secure_url,
+            publicId: result.public_id,
+            size: result.bytes,
+          });
+        },
+      );
+
+      file.stream.on("error", complete);
+      uploadStream.on("error", complete);
+      file.stream.pipe(uploadStream);
+    } catch (error) {
+      complete(error);
+    }
   },
 
-  filename: (req, file, cb) => {
-    const extension = path.extname(file.originalname).toLowerCase();
+  _removeFile(req, file, callback) {
+    if (!file.publicId) {
+      callback(null);
+      return;
+    }
 
-    const uniqueName =
-      Date.now() + "-" + Math.round(Math.random() * 1e9) + extension;
+    try {
+      configureCloudinary()
+        .uploader.destroy(file.publicId, { resource_type: "image" })
+        .then((result) => {
+          if (result.result === "ok" || result.result === "not found") {
+            callback(null);
+            return;
+          }
 
-    cb(null, uniqueName);
+          callback(
+            new Error(`Cloudinary image deletion failed: ${result.result}`),
+          );
+        })
+        .catch(callback);
+    } catch (error) {
+      callback(error);
+    }
   },
-});
+};
 
 const fileFilter = (req, file, cb) => {
   const allowedTypes = ["image/jpeg", "image/png", "image/webp"];

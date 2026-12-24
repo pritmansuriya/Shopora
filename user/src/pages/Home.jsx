@@ -50,16 +50,16 @@ const Home = () => {
     const featuredProducts = products.slice(0, 8);
 
     return (
-        <div className="bg-white text-[#171717]">
+        <div className="bg-white text-[#171717] dark:text-gray-100">
             {/* Hero */}
-            <section className="bg-[#f7f4ef]">
+            <section className="bg-[#f7f4ef] dark:bg-gray-900">
                 <div className="container-page grid md:grid-cols-2 gap-10 items-center py-14 md:py-24">
                     <div>
                         <span className="inline-block text-xs font-semibold tracking-[0.25em] uppercase text-[#bd9567] mb-5">
                             Discover your style
                         </span>
 
-                        <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl leading-tight">
+                        <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl leading-tight dark:text-gray-100">
                             Style that
                             <br />
                             speaks <span className="text-[#bd9567]">you.</span>
@@ -157,7 +157,7 @@ const Home = () => {
                             <Link
                                 key={category.value}
                                 to={`/shop?category=${encodeURIComponent(category.value)}`}
-                                className="bg-[#f7f4ef] rounded-2xl p-6 md:p-9 min-h-36 flex flex-col justify-end hover:bg-[#eee7dc] transition"
+                                className="bg-[#f7f4ef] rounded-2xl p-6 md:p-9 min-h-36 flex flex-col justify-end hover:bg-[#eee7dc] transition dark:bg-gray-800 dark:hover:bg-gray-700"
                             >
                                 <span className="text-xs text-[#bd9567]">
                                     0{index + 1}

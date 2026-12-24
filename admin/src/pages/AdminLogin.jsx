@@ -1,7 +1,7 @@
 
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ShieldCheck, Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { useAdminAuth } from "../context/AdminAuthContext";
@@ -62,11 +62,11 @@ const AdminLogin = () => {
             <div className="login-card">
 
                 <div className="login-logo">
-                    <div className="logo-icon">
-                        <ShieldCheck size={30} />
-                    </div>
-
-                    <h1>SHOPORA</h1>
+                    <img
+                        className="login-brand-logo"
+                        src="/Shopora%20Purple%20Gradient%20Logo%20Transparent.png"
+                        alt="Shopora"
+                    />
 
                     <span>ADMIN PANEL</span>
                 </div>
