@@ -12,6 +12,7 @@ import createNotification from "../utils/createNotification.js";
 import sendOrderConfirmationEmail, {
   sendOrderDeliveredEmail,
 } from "../utils/sendOrderConfirmationEmail.js";
+import { recalculateUserMembership } from "../services/membershipService.js";
 // Allowed order statuses
 const ORDER_STATUSES = [
   "Pending",
@@ -914,18 +915,29 @@ export const updateOrderStatus = async (req, res) => {
         }
       }
 
-      // Only award points after delivery and confirmed payment.
+      // VIP MEMBERSHIP + REWARD POINTS
       if (
         order.orderStatus === "Delivered" &&
-        order.paymentStatus === "Paid" &&
-        !order.rewardPointsAwardedAt
+        order.paymentStatus === "paid"
       ) {
-        await awardOrderRewardPoints({
-          order,
-          session,
-        });
-      }
+        // Save delivery status inside the transaction first.
+        await order.save({ session });
 
+        // Recalculate customer's lifetime spending and tier
+        await recalculateUserMembership({
+          userId: order.user,
+          session,
+          reason: "Order delivered successfully",
+        });
+
+        // Award reward points only once.
+        if (!order.rewardPointsAwardedAt) {
+          await awardOrderRewardPoints({
+            order,
+            session,
+          });
+        }
+      }
       await order.save({ session });
 
       updatedOrder = order;

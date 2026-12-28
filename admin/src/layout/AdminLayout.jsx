@@ -11,6 +11,8 @@ import {
     Bell,
     RotateCcw,
     Wallet,
+    Crown,
+    UserRoundCheck,
 } from "lucide-react";
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -70,6 +72,19 @@ const AdminLayout = () => {
             path: "/admin/wallet",
             icon: Wallet,
         },
+
+        // VIP Membership Management
+        {
+            name: "Membership Management",
+            path: "/admin/membership",
+            icon: Crown,
+        },
+        {
+            name: "Membership Customers",
+            path: "/admin/membership/customers",
+            icon: UserRoundCheck,
+        },
+
         {
             name: "Settings",
             path: "/admin/settings",
@@ -91,6 +106,7 @@ const AdminLayout = () => {
                     <span className="sidebar-brand-icon">
                         <ShieldCheck size={21} />
                     </span>
+
                     <img
                         className="sidebar-brand-logo"
                         src="/Shopora%20Purple%20Gradient%20Logo%20Transparent.png"
@@ -110,10 +126,15 @@ const AdminLayout = () => {
                             <NavLink
                                 key={item.path}
                                 to={item.path}
-                                end={item.path === "/admin/dashboard"}
+                                end={
+                                    item.path === "/admin/dashboard" ||
+                                    item.path === "/admin/membership"
+                                }
                                 title={item.name}
                                 className={({ isActive }) =>
-                                    isActive ? "nav-link active" : "nav-link"
+                                    isActive
+                                        ? "nav-link active"
+                                        : "nav-link"
                                 }
                             >
                                 <Icon size={19} />
@@ -149,6 +170,7 @@ const AdminLayout = () => {
             </aside>
 
             <main className="admin-main">
+
                 <header className="admin-topbar">
                     <div>
                         <h2>Admin Panel</h2>
@@ -159,6 +181,7 @@ const AdminLayout = () => {
                         <div className="admin-avatar">
                             {admin?.name?.charAt(0).toUpperCase()}
                         </div>
+
                         <span>{admin?.name}</span>
                     </div>
                 </header>
@@ -166,6 +189,7 @@ const AdminLayout = () => {
                 <section className="admin-content">
                     <Outlet />
                 </section>
+
             </main>
 
         </div>

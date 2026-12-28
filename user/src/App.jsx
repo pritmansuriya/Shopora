@@ -29,6 +29,9 @@ import ResetPassword from "./pages/ResetPassword";
 import Wallet from "./pages/Wallet";
 import WalletTransactions from "./pages/WalletTransaction.jsx";
 
+// VIP Membership
+import Membership from "./pages/Membership";
+
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 
 function App() {
@@ -50,42 +53,48 @@ function App() {
                 <Routes>
                     <Route element={<UserLayout />}>
 
-                    {/* Public Routes */}
-                    <Route path="/" element={<Home />} />
-                    <Route path="/shop" element={<Shop />} />
-                    <Route path="/newarrivals" element={<NewArrivals />} />
-                    <Route path="/product/:id" element={<ProductDetails />} />
+                        {/* Public Routes */}
+                        <Route path="/" element={<Home />} />
+                        <Route path="/shop" element={<Shop />} />
+                        <Route path="/newarrivals" element={<NewArrivals />} />
+                        <Route path="/product/:id" element={<ProductDetails />} />
 
-                    <Route path="/login" element={<Login />} />
-                    <Route path="/register" element={<Register />} />
+                        <Route path="/login" element={<Login />} />
+                        <Route path="/register" element={<Register />} />
 
-                    <Route path="/forgot-password" element={<ForgotPassword />} />
-                    <Route path="/verify-otp" element={<VerifyOTP />} />
-                    <Route path="/reset-password" element={<ResetPassword />} />
+                        <Route path="/forgot-password" element={<ForgotPassword />} />
+                        <Route path="/verify-otp" element={<VerifyOTP />} />
+                        <Route path="/reset-password" element={<ResetPassword />} />
 
-                    <Route path="/wishlist" element={<Wishlist />} />
-                    <Route path="/cart" element={<Cart />} />
+                        <Route path="/wishlist" element={<Wishlist />} />
+                        <Route path="/cart" element={<Cart />} />
 
-                    {/* Protected Routes */}
-                    <Route element={<ProtectedRoute />}>
+                        {/* Protected Routes */}
+                        <Route element={<ProtectedRoute />}>
 
-                        <Route path="/profile" element={<Profile />} />
-                        <Route path="/checkout" element={<Checkout />} />
-                        <Route path="/my-orders" element={<MyOrders />} />
-                        <Route path="/notifications" element={<Notifications />} />
+                            <Route path="/profile" element={<Profile />} />
+                            <Route path="/checkout" element={<Checkout />} />
+                            <Route path="/my-orders" element={<MyOrders />} />
+                            <Route path="/notifications" element={<Notifications />} />
 
-                        {/* Wallet & Reward Points */}
-                        <Route path="/wallet" element={<Wallet />} />
+                            {/* Wallet & Reward Points */}
+                            <Route path="/wallet" element={<Wallet />} />
 
-                        <Route
-                            path="/wallet/transactions"
-                            element={<WalletTransactions />}
-                        />
+                            <Route
+                                path="/wallet/transactions"
+                                element={<WalletTransactions />}
+                            />
 
-                    </Route>
+                            {/* VIP Membership */}
+                            <Route
+                                path="/membership"
+                                element={<Membership />}
+                            />
 
-                    {/* Not Found */}
-                    <Route path="*" element={<NotFound />} />
+                        </Route>
+
+                        {/* Not Found */}
+                        <Route path="*" element={<NotFound />} />
 
                     </Route>
                 </Routes>

@@ -34,7 +34,7 @@ const rewardSettingsSchema = new mongoose.Schema(
       min: 1,
     },
 
-    pointsEarnedPerMount: {
+    pointsEarnedPerAmount: {
       type: Number,
       default: 5,
       min: 0,
@@ -73,7 +73,7 @@ const rewardSettingsSchema = new mongoose.Schema(
     },
 
     // Registraction bonus.
-    registractionBonusPoints: {
+    registrationBonusPoints: {
       type: Number,
       default: 50,
       min: 0,

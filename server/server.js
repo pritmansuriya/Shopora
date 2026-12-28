@@ -27,8 +27,9 @@ import {
 } from "./routes/notificationRoutes.js";
 import passwordResetRoutes from "./routes/passwordResetRoutes.js";
 import pushRoutes from "./routes/pushRoutes.js";
+import membershipRoutes from "./routes/membershipRoutes.js";
+import adminMembershipRoutes from "./routes/adminMembershipRoutes.js";
 import { getUploadDirectory } from "./utils/uploadDirectory.js";
-import { success } from "zod";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,7 +79,7 @@ const allowedOrigins = [
 
 const isShoporaAdminVercelPreview =
   /^https:\/\/shopora-admin-[a-z0-9-]+-prit23\.vercel\.app$/i;
-const isShoporaUserVercelPreview =
+const isShoporaUserVercelPreview = 
   /^https:\/\/shopora-user-[a-z0-9-]+-prit23\.vercel\.app$/i;
 
 const corsOptions = {
@@ -252,6 +253,12 @@ app.use("/api/user/notifications", userNotificationRoutes);
 
 // Push notifications
 app.use("/api/push", pushRoutes);
+
+// VIP MEMBERSHIP & TIER-BASED REWARDS
+
+  app.use("/api/membership", membershipRoutes);
+
+  app.use("/api/admin/membership", adminMembershipRoutes);
 
 // ==========================================
 // API NOT FOUND

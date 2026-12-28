@@ -2,6 +2,7 @@
 import Wallet from "../models/Wallet.js";
 import WalletTransaction from "../models/WalletTransaction.js";
 import RewardSettings from "../models/RewardSettngs.js";
+import { getMembershipRewardMultiplier } from "./membershipService.js";
 
 // ==========================================
 // GET OR CREATE CUSTOMER WALLET
@@ -321,9 +322,31 @@ export const awardOrderRewardPoints = async ({
     eligibleAmount / earnPointsPerAmount
   );
 
-  const points = Math.floor(
+  // APPLY VIP MEMBERSHIP MULTIPLIER
+
+  const basePoints = Math.floor(
     completedBlocks * pointsEarnedPerAmount
   );
+
+  const membershipReward = await getMembershipRewardMultiplier(
+    order.user,
+    session
+  );
+
+  const membershipMultiplier = membershipReward.multiplier;
+
+  const points = Math.floor(
+    basePoints * membershipMultiplier
+  );
+
+  // Save membership details on the order of auditing.
+  order.membershipTierReward =
+    membershipReward.tier?._id || null;
+
+  order.membershipTierNameAtReward = 
+    membershipReward.tier?.name || "Bronze";
+
+  order.getMembershipRewardMultiplier = membershipMultiplier;
 
   order.rewardEligibleAmount = eligibleAmount;
   order.earnedPoints = points;

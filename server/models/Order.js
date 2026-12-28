@@ -1,5 +1,6 @@
 
 import mongoose from "mongoose";
+import { number } from "zod";
 
 // ==========================================
 // ORDER ITEM SCHEMA
@@ -440,6 +441,24 @@ const orderSchema = new mongoose.Schema(
     rewardPointsAwardedAt: {
       type: Date,
       default: null,
+    },
+
+   // MEMBERSHIP
+    membershipTierAtReward: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "MembershipTier",
+      default: null,
+    },
+
+    membershipTierNameAtReward: {
+      type: String,
+      default: "",
+    },
+
+    membershipRewardMultipiler: {
+      type: Number,
+      default: 1,
+      min: 0,
     },
 
     // ======================================

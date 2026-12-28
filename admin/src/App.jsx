@@ -20,6 +20,8 @@ import Coupons from "./pages/Coupon";
 import Notifications from "./pages/Notifications";
 import Returns from "./pages/Returns";
 import WalletManagement from "./pages/walletManagement";
+import MembershipManagement from "./pages/MembershipManagment";
+import MembershipCustomers from "./pages/MembershipCustomers";
 
 import AdminLayout from "./layout/AdminLayout";
 
@@ -109,6 +111,17 @@ const App = () => {
                         <Route
                             path="wallet"
                             element={<WalletManagement />}
+                        />
+
+                        {/* Membership Managment */}
+                        <Route
+                            path= "membership"
+                            element = {<MembershipManagement />}
+                        />
+
+                        <Route 
+                            path="membership/customers"
+                            element={<MembershipCustomers />} 
                         />
 
                         {/* Settings */}
