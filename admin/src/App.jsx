@@ -127,7 +127,7 @@ const App = () => {
 
                         {/* AI Shopping Assistant Managment  */}
                         <Route
-                            path="ai-managment"
+                            path="ai-management"
                             element={<AIManagment />}
                         />
 

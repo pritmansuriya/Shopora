@@ -1,19 +1,30 @@
 import { useEffect, useState } from "react";
-
 import {
     MessageSquare,
     Users,
     MessagesSquare,
     RefreshCw,
 } from "lucide-react";
-
 import toast from "react-hot-toast";
 
-import { getAIAnalytics,
-         getAIConversations,
- } from "../../services/aiService";
+import {
+    getAIAnalytics,
+    getAIConversations,
+} from "../../services/aiService";
 
- const AIAnalytics = () => {
+const formatDate = (date) => {
+    if (!date) return "—";
+
+    const parsedDate = new Date(date);
+    if (Number.isNaN(parsedDate.getTime())) return "—";
+
+    return parsedDate.toLocaleString("en-IN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+};
+
+const AIAnalytics = () => {
     const [analytics, setAnalytics] = useState(null);
     const [conversations, setConversations] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -22,7 +33,7 @@ import { getAIAnalytics,
         setLoading(true);
 
         try {
-            const [analyticsResponse, conversationResponse] = 
+            const [analyticsResponse, conversationResponse] =
                 await Promise.all([
                     getAIAnalytics(),
                     getAIConversations(),
@@ -31,20 +42,14 @@ import { getAIAnalytics,
             setAnalytics(
                 analyticsResponse.analytics || analyticsResponse
             );
-
-            setConversations(
-                conversationResponse.conversations || []
-            );
-        }
-        catch (error) {
-            console.error("AI analytics error:",error);
-            
+            setConversations(conversationResponse.conversations || []);
+        } catch (error) {
+            console.error("AI analytics error:", error);
             toast.error(
                 error.response?.data?.message ||
                 "Unable to load AI analytics."
             );
-        }
-        finally {
+        } finally {
             setLoading(false);
         }
     };
@@ -56,173 +61,148 @@ import { getAIAnalytics,
     const statistics = [
         {
             title: "Total Conversations",
-            value: analytics?.totalConversation ?? 0,
+            value: analytics?.totalConversations ?? 0,
+            description: "All customer AI conversations",
             icon: MessageSquare,
+            color: "violet",
         },
         {
             title: "Total Customers",
             value: analytics?.totalCustomers ?? 0,
+            description: "Customers who have used the assistant",
             icon: Users,
+            color: "blue",
         },
         {
             title: "Total Messages",
             value: analytics?.totalMessages ?? 0,
-            icon: MessageSquare,
+            description: "Messages across all conversations",
+            icon: MessagesSquare,
+            color: "green",
         },
     ];
 
-    const formatDate = (date) => {
-        if (!date) return "N/A";
-
-        const parsedDate = new Date(date);
-
-        if (Number.isNaN(parsedDate.getTime())) return "N/A";
-
-        return parsedDate.toLocaleString("en-IN" , {
-            dateStyle: "medium",
-            timeStyle: "short",
-        });
-    };
-
-    if (loading) {
-        return (
-            <div className="bg-white rounded-xl border p-8 text-center text-gray-500">
-                Loading AI analytics...
-            </div>
-        );
-    }
-
     return (
-        <div className="space-y-5">
-
-            {/* Header */}
-            <div className="flex items-center justify-between gap-3">
+        <div className="ai-analytics">
+            <div className="ai-analytics-header">
                 <div>
-                    <h2 className="text-lg font-semibold text-gray-800">
-                        AI Analytics
-                    </h2>
-
-                    <p className="text-sm text-gray-500 mt-1">
-                        Monitor customer usage an AI conversations.
-                    </p>
+                    <h2>AI Analytics</h2>
+                    <p>Monitor customer usage and recent conversations.</p>
                 </div>
-
                 <button
                     type="button"
                     onClick={loadAnalytics}
                     disabled={loading}
-                    className="flex items-center gap-2 px-3 py-2 border rounded-lg text-sm hover:bg-gray-50"
+                    className="ai-management-refresh"
                 >
-                    <RefreshCw  size={16} />
+                    <RefreshCw
+                        size={16}
+                        className={loading ? "ai-management-spinning" : ""}
+                    />
                     Refresh
                 </button>
             </div>
 
-            {/* Statistics */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                {statistics.map((item) => {
-                    const Icon = item.icon;
-
-                    return (
-                        <div
-                            key={item.title}
-                            className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm"
-                        >
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="text-sm text-gray-500">
-                                        {item.title}
-                                    </p>
-
-                                    <h3 className="text-2xl font-bold text-gray-800 mt-2">
-                                        {Number(item.value).toLocaleString("en-IN")}
-                                    </h3>
-                                </div>
-
-                                <div className="bg-purple-100 text-purple-600 p-3 rounded-lg">
-                                    <Icon size={22} />  
-                            </div>
-                        </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Recent Conversations */}
-            <div className="bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden">
-                <div className="p-5 border-b border-gray-200">
-                    <h3 className="font-semibold text-gray-800">
-                        Recent Customer Conversations
-                    </h3>
-
-                    <p className="text-sm text-gray-500 mt-1">
-                        Latest conversations handled by Shopora AI.
-                    </p>
+            {loading ? (
+                <div className="ai-management-panel ai-management-loading">
+                    Loading AI analytics...
                 </div>
+            ) : (
+                <>
+                    <div className="ai-analytics-stats">
+                        {statistics.map((item) => {
+                            const Icon = item.icon;
 
-                {conversations.length === 0 ? (
-                    <div className="p-8 text-center text-gray-500">
-                        No AI conversations found.
+                            return (
+                                <div
+                                    key={item.title}
+                                    className="ai-analytics-stat-card"
+                                >
+                                    <div
+                                        className="ai-analytics-stat-icon"
+                                        data-color={item.color}
+                                    >
+                                        <Icon size={21} />
+                                    </div>
+                                    <div className="ai-analytics-stat-content">
+                                        <p>{item.title}</p>
+                                        <h3>
+                                            {Number(item.value).toLocaleString("en-IN")}
+                                        </h3>
+                                        <span>{item.description}</span>
+                                    </div>
+                                </div>
+                            );
+                        })}
                     </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left">
-                            <thead className="bg-gray-50 text-gray-600">
-                                <tr>
-                                    <th className="px-5 py-3 font-medium">
-                                        Customer
-                                    </th>
 
-                                    <th className="px-5 py-3 font-medium">
-                                        Messages
-                                    </th>
+                    <section className="ai-conversations-card">
+                        <header className="ai-conversations-header">
+                            <div>
+                                <h3>Recent Customer Conversations</h3>
+                                <p>Latest conversations handled by Shopora AI.</p>
+                            </div>
+                            <span className="ai-management-count">
+                                {conversations.length} Conversations
+                            </span>
+                        </header>
 
-                                    <th className="px-5 py-3 font-medium">
-                                        Last Activity
-                                    </th>
-                                </tr>
-                            </thead>
-
-                            <tbody className="divide-y divide-gray-100">
-                                {conversations.map((conversation) => {
-                                    const customer = conversation.user;
-
-                                    return (
-                                        <tr 
-                                            key={conversation._id}
-                                            className="hover:bg-gray-50"
-                                        >
-                                            <td className="px-5 py-4">
-                                                <p className="font-medium text-gray-800">
-                                                    {customer?.name || "Unknown customer"}
-                                                </p>
-
-                                                 <p className="text-xs text-gray-500 mt-1">
-                                                    {customer?.email || "Email unavailable"}
-                                                </p>   
-                                            </td>
-
-                                            <td className="px-5 py-4 text-gray-600 whitespace-nowrap">
-                                                {formatDate (
-                                                    conversation.lastMessageAt ||
-                                                    conversation.updatedAt
-                                                )}
-                                            </td>
+                        {conversations.length === 0 ? (
+                            <div className="ai-management-empty">
+                                <div className="ai-management-empty-icon">
+                                    <MessagesSquare size={27} />
+                                </div>
+                                <h3>No AI conversations found</h3>
+                                <p>Customer conversations will appear here.</p>
+                            </div>
+                        ) : (
+                            <div className="ai-conversations-table-wrap">
+                                <table className="ai-conversations-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Customer</th>
+                                            <th>Messages</th>
+                                            <th>Last Activity</th>
                                         </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                    </thead>
+                                    <tbody>
+                                        {conversations.map((conversation) => (
+                                            <tr key={conversation._id}>
+                                                <td>
+                                                    <strong>
+                                                        {conversation.user?.name ||
+                                                            "Unknown customer"}
+                                                    </strong>
+                                                    <span>
+                                                        {conversation.user?.email ||
+                                                            "Email unavailable"}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    {conversation.messages?.length || 0}
+                                                </td>
+                                                <td className="ai-conversations-date">
+                                                    {formatDate(
+                                                        conversation.lastMessageAt ||
+                                                        conversation.updatedAt
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
 
-                <div className="px-5 py-3 border-t text-xs text-gray-500">
-                    Conversation records my contain customer-provided information. Restrict access to 
-                    authorized administractors.
-                </div>  
-            </div>
+                        <footer className="ai-conversations-note">
+                            Conversation records may contain customer-provided
+                            information. Restrict access to authorized administrators.
+                        </footer>
+                    </section>
+                </>
+            )}
         </div>
     );
- };
+};
 
- export default AIAnalytics;
+export default AIAnalytics;

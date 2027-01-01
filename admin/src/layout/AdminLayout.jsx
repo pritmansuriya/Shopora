@@ -87,7 +87,7 @@ const AdminLayout = () => {
         },
         {
             name: "AI Management",
-            path: "/admin/ai-management ",
+            path: "/admin/ai-management",
             icon: Bot,
         },
         {

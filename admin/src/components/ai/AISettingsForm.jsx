@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Save, Sparkles } from "lucide-react";
 import toast from "react-hot-toast";
 
 import { updateAISettings } from "../../services/aiService";
@@ -9,7 +10,7 @@ const defaultSettings = {
     welcomeMessage: "Hello! Welcome to Shopora. How can I help you today?",
     model: "gemini-3.5-flash-lite",
     maxMessage: 20,
-    suggestedQuestion: [
+    suggestedQuestions: [
         "Show me products under $1,000",
         "Recommend products for me",
         "Show me discounted products",
@@ -21,7 +22,7 @@ const AISettingsForm = ({ settings, onUpdated }) => {
     const [formData, setFormData] = useState(defaultSettings);
     const [saving, setSaving] = useState(false);
     const [questionText, setQuestionText] = useState(
-        defaultSettings.suggestedQuestion.join("\n")
+        defaultSettings.suggestedQuestions.join("\n")
     );
 
     useEffect(() => {
@@ -30,6 +31,10 @@ const AISettingsForm = ({ settings, onUpdated }) => {
         const updatedSettings = {
             ...defaultSettings,
             ...settings,
+            suggestedQuestions:
+                settings.suggestedQuestions ||
+                settings.suggestedQuestion ||
+                defaultSettings.suggestedQuestions,
             model: settings.model?.startsWith("gemini-") &&
                 settings.model !== "gemini-2.5-flash"
                 ? settings.model
@@ -37,9 +42,8 @@ const AISettingsForm = ({ settings, onUpdated }) => {
         };
 
         setFormData(updatedSettings);
-
         setQuestionText(
-            (updatedSettings.suggestedQuestion || []).join("\n")
+            updatedSettings.suggestedQuestions.join("\n")
         );
     }, [settings]);
 
@@ -55,13 +59,13 @@ const AISettingsForm = ({ settings, onUpdated }) => {
     const handleSubmit = async (event) => {
         event.preventDefault();
 
-        const suggestedQuestion = questionText
+        const suggestedQuestions = questionText
             .split("\n")
             .map((question) => question.trim())
             .filter(Boolean);
 
         if (!formData.assistantName.trim()) {
-            toast.error("Please enter an asistant name.");
+            toast.error("Please enter an assistant name.");
             return;
         }
 
@@ -79,7 +83,7 @@ const AISettingsForm = ({ settings, onUpdated }) => {
             return;
         }
 
-        if (suggestedQuestion.length > 10) {
+        if (suggestedQuestions.length > 10) {
             toast.error("You can add a maximum of 10 suggested questions.");
             return;
         }
@@ -93,174 +97,134 @@ const AISettingsForm = ({ settings, onUpdated }) => {
                 welcomeMessage: formData.welcomeMessage.trim(),
                 model: formData.model.trim(),
                 maxMessage: Number(formData.maxMessage),
-                suggestedQuestion,
+                suggestedQuestions,
             };
 
             const response = await updateAISettings(payload);
-
             toast.success(
                 response.message || "AI settings updated successfully!"
             );
-
             onUpdated?.(response.settings || payload);
-        }
-        catch (error) {
+        } catch (error) {
             toast.error(
                 error.response?.data?.message ||
                 "Failed to update AI settings."
             );
-        }
-        finally {
+        } finally {
             setSaving(false);
         }
     };
 
     return (
-        <form
-            onSubmit={handleSubmit}
-            className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-5"
-        >
-            <div>
-                <h2 className="text-lg font-semibold text-gray-800">
-                    AI Assistant Settings
-                </h2>
-
-                <p className="text-sm text-gray-500 mt-1">
-                    Manage your Shopora customer AI assistant.
-                </p>
+        <form className="ai-settings-card" onSubmit={handleSubmit}>
+            <div className="ai-settings-card-header">
+                <div className="ai-settings-card-icon">
+                    <Sparkles size={19} />
+                </div>
+                <div>
+                    <h2>AI Assistant Settings</h2>
+                    <p>Configure how the assistant helps your customers.</p>
+                </div>
             </div>
 
-            {/* Emable / Disable */}
-            <div className="flex items-center justify-between gap-4 p-4 bg-gray-50 rounded-lg">
-                <div>
-                    <h3 className="font-medium text-gray-800">
-                        AI Assistant Status
-                    </h3>
-
-                    <p className="text-sm text-gray-500">
-                        Enable or disbale the customer AI Assistant.
-                    </p>
+            <div className="ai-settings-card-body">
+                <div className="ai-settings-toggle-row">
+                    <div>
+                        <h3>AI Assistant Status</h3>
+                        <p>Enable or disable the customer-facing assistant.</p>
+                    </div>
+                    <label className="ai-settings-switch">
+                        <input
+                            type="checkbox"
+                            name="isEnabled"
+                            checked={Boolean(formData.isEnabled)}
+                            onChange={handleChange}
+                        />
+                        <span />
+                    </label>
                 </div>
 
-                <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                        type="checkbox"
-                        name="isEnabled"
-                        checked={Boolean(formData.isEnabled)}
-                        onChange={handleChange}
-                        className="sr-only peer"
-                    />
+                <div className="ai-settings-grid">
+                    <div className="ai-settings-field">
+                        <label htmlFor="ai-assistant-name">Assistant Name</label>
+                        <input
+                            id="ai-assistant-name"
+                            type="text"
+                            name="assistantName"
+                            value={formData.assistantName}
+                            onChange={handleChange}
+                            maxLength={100}
+                            required
+                        />
+                    </div>
 
-                    <div className="w-11 h-6 bg-gray-300 rounded-full peer peer-checked:bg-purple-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border after:border-gray-300 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5" />
-                </label>
+                    <div className="ai-settings-field">
+                        <label htmlFor="ai-model">Gemini Model</label>
+                        <input
+                            id="ai-model"
+                            type="text"
+                            name="model"
+                            value={formData.model}
+                            onChange={handleChange}
+                            required
+                            placeholder="gemini-3.5-flash-lite"
+                        />
+                        <span>Use a model available to your Gemini API account.</span>
+                    </div>
+
+                    <div className="ai-settings-field ai-settings-field-wide">
+                        <label htmlFor="ai-welcome-message">Welcome Message</label>
+                        <textarea
+                            id="ai-welcome-message"
+                            name="welcomeMessage"
+                            value={formData.welcomeMessage}
+                            onChange={handleChange}
+                            rows={3}
+                            maxLength={500}
+                            required
+                        />
+                    </div>
+
+                    <div className="ai-settings-field">
+                        <label htmlFor="ai-max-messages">
+                            Maximum Conversation Messages
+                        </label>
+                        <input
+                            id="ai-max-messages"
+                            type="number"
+                            name="maxMessage"
+                            min="2"
+                            max="50"
+                            value={formData.maxMessage}
+                            onChange={handleChange}
+                            required
+                        />
+                        <span>Allowed range: 2 to 50 messages per conversation.</span>
+                    </div>
+
+                    <div className="ai-settings-field">
+                        <label htmlFor="ai-suggested-questions">
+                            Suggested Questions
+                        </label>
+                        <textarea
+                            id="ai-suggested-questions"
+                            value={questionText}
+                            onChange={(event) => setQuestionText(event.target.value)}
+                            rows={4}
+                            placeholder={"Show me products under $1,000\nRecommend products for me"}
+                        />
+                        <span>Enter one question per line, up to 10 questions.</span>
+                    </div>
+                </div>
             </div>
 
-            {/* Assistant Name */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Assiatant Name
-                </label>
-
-                <input
-                    type="text"
-                    name="assistantName"
-                    value={formData.assistantName}
-                    onChange={handleChange}
-                    maxLength={100}
-                    required
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
-                    placeholder="Shopora AI Assistant"
-                />
-            </div>
-
-            {/* Welcome Message */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Welcome Message
-                </label>
-
-                <textarea
-                    name="welcomeMessage"
-                    value={formData.welcomeMessage}
-                    onChange={handleChange}
-                    rows={3}
-                    maxLength={1000}
-                    required
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500 resize-y"
-                    placeholder="Enter welcome message..."
-                />
-            </div>
-
-            {/* Model */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Gemini Model
-                </label>
-
-                <input
-                    type="text"
-                    name="model"
-                    value={formData.model}
-                    onChange={handleChange}
-                    required
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2
-                    focus:ring-purple-500"
-                    placeholder="gemini-3.5-flash-lite"
-                />
-
-                <p className="text-xs text-gray-500 mt-1">
-                    Enter a model available to your Gemini API account.
-                </p>
-            </div>
-
-            {/* Maximum Messages */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Maximum Conversation Messages
-                </label>
-
-                <input
-                    type="number"
-                    name="maxMessage"
-                    min="2"
-                    max="50"
-                    value={formData.maxMessage}
-                    onChange={handleChange}
-                    required
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
-                />
-
-                <p className="text-xs text-gray-50 mt-1">
-                    Allowed range: 2 to 50 mesages per conversation.
-                </p>
-            </div>
-
-            {/* Suggested Questions */}
-            <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Suggested Questions
-                </label>
-
-                <textarea
-                    value={questionText}
-                    onChange={(event) => setQuestionText(event.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500 resize-y"
-                    placeholder={"Show me products under $1,000\nRecommend products for me"}
-                />
-
-                <p className="text-xs text-gray-500 mt-1">
-                    Enter one question per line. Maximum 10 questions.
-                </p>
-            </div>
-
-            {/* Save Button */}
-            <div className="flex justify-end">
+            <div className="ai-settings-card-footer">
                 <button
                     type="submit"
                     disabled={saving}
-                    className="px-6 py-2.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg
-                    font-medium transition disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="ai-management-primary-button"
                 >
+                    <Save size={16} />
                     {saving ? "Saving..." : "Save AI Settings"}
                 </button>
             </div>
