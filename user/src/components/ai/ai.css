@@ -1,0 +1,486 @@
+/* =====================================
+   SHOPORA AI ASSISTANT
+===================================== */
+
+.ai-widget-container {
+  position: fixed;
+  right: 25px;
+  bottom: 25px;
+  z-index: 9999;
+  font-family: inherit;
+}
+
+.ai-floating-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  border-radius: 50px;
+  padding: 15px 22px;
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 28px rgba(91, 33, 182, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.ai-floating-button:hover {
+  transform: translateY(-3px);
+}
+
+.ai-floating-chat {
+  width: 380px;
+  height: min(620px, calc(100vh - 110px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.18);
+}
+
+.ai-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 17px;
+  background: linear-gradient(135deg, #7c3aed, #5b21b6);
+  color: white;
+}
+
+.ai-chat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.ai-header-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ai-chat-header h3 {
+  font-size: 15px;
+  margin: 0 0 5px;
+}
+
+.ai-chat-header-info span {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.ai-online-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #86efac;
+}
+
+.ai-chat-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.ai-chat-actions button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: white;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ai-chat-actions button:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.ai-chat-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-chat-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 14px;
+  background: #fafafa;
+}
+
+.ai-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 18px;
+}
+
+.ai-message-user {
+  flex-direction: row-reverse;
+}
+
+.ai-message-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  color: #7c3aed;
+  background: #ede9fe;
+  border-radius: 50%;
+}
+
+.ai-message-user .ai-message-avatar {
+  color: white;
+  background: #7c3aed;
+}
+
+.ai-message-content {
+  max-width: 85%;
+  min-width: 0;
+}
+
+.ai-message-author {
+  display: block;
+  margin-bottom: 5px;
+  color: #6b7280;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ai-message-bubble {
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  color: #27272a;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-message-user .ai-message-bubble {
+  color: white;
+  background: #7c3aed;
+  border-color: #7c3aed;
+}
+
+.ai-products-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ai-product-card {
+  display: flex;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: white;
+}
+
+.ai-product-image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 85px;
+  height: 95px;
+  overflow: hidden;
+  color: #8b5cf6;
+  background: #f5f3ff;
+  border-radius: 9px;
+}
+
+.ai-product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.ai-product-discount {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 3px 5px;
+  color: white;
+  background: #dc2626;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.ai-product-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-product-category {
+  color: #7c3aed;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.ai-product-details h4 {
+  margin: 5px 0;
+  color: #27272a;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.ai-product-brand {
+  margin: 3px 0;
+  color: #71717a;
+  font-size: 11px;
+}
+
+.ai-product-prices {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0;
+}
+
+.ai-product-prices strong {
+  color: #18181b;
+  font-size: 14px;
+}
+
+.ai-product-prices del {
+  color: #a1a1aa;
+  font-size: 11px;
+}
+
+.ai-product-stock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.ai-product-stock.available {
+  color: #16a34a;
+}
+
+.ai-product-stock.unavailable {
+  color: #dc2626;
+}
+
+.ai-suggestions {
+  margin: 15px 0 15px 40px;
+}
+
+.ai-suggestions-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: #7c3aed;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ai-suggestions-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ai-suggestions-list button {
+  padding: 8px 11px;
+  color: #6d28d9;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  border-radius: 20px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ai-suggestions-list button:hover {
+  background: #ede9fe;
+}
+
+.ai-suggestions-list button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-typing {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #7c3aed;
+  font-size: 12px;
+}
+
+.ai-spinner {
+  animation: ai-spin 1s linear infinite;
+}
+
+@keyframes ai-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-chat-input-area {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+  background: white;
+  border-top: 1px solid #e5e7eb;
+}
+
+.ai-chat-input-area input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  outline: none;
+  font-size: 12px;
+}
+
+.ai-chat-input-area input:focus {
+  border-color: #8b5cf6;
+}
+
+.ai-chat-input-area button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: white;
+  background: #7c3aed;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.ai-chat-input-area button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ai-chat-footer {
+  padding: 8px;
+  text-align: center;
+  color: #a1a1aa;
+  background: white;
+  border-top: 1px solid #f4f4f5;
+  font-size: 10px;
+}
+
+.ai-loading-history {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 25px;
+  color: #7c3aed;
+  font-size: 13px;
+}
+
+/* =====================================
+   FULL PAGE AI
+===================================== */
+
+.ai-full-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 35px 20px;
+}
+
+.ai-full-page-heading {
+  margin-bottom: 25px;
+}
+
+.ai-full-page-heading span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #7c3aed;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.ai-full-page-heading h1 {
+  margin: 12px 0 7px;
+  color: #18181b;
+  font-size: clamp(25px, 4vw, 35px);
+}
+
+.ai-full-page-heading p {
+  color: #71717a;
+  font-size: 14px;
+}
+
+.ai-full-chat {
+  display: flex;
+  flex-direction: column;
+  height: 650px;
+  overflow: hidden;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 18px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+}
+
+.ai-full-chat .ai-chat-body {
+  padding: 25px;
+}
+
+.ai-full-chat .ai-products-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ai-full-chat .ai-product-card {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .ai-widget-container {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .ai-floating-chat {
+    width: calc(100vw - 24px);
+    height: calc(100vh - 90px);
+  }
+
+  .ai-floating-button {
+    padding: 13px 17px;
+  }
+
+  .ai-full-page {
+    padding: 20px 12px;
+  }
+
+  .ai-full-chat {
+    height: 70vh;
+  }
+
+  .ai-full-chat .ai-products-list {
+    grid-template-columns: 1fr;
+  }
+}

@@ -13,6 +13,7 @@ import {
     Wallet,
     Crown,
     UserRoundCheck,
+    Bot,
 } from "lucide-react";
 
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
@@ -84,7 +85,11 @@ const AdminLayout = () => {
             path: "/admin/membership/customers",
             icon: UserRoundCheck,
         },
-
+        {
+            name: "AI Management",
+            path: "/admin/ai-management ",
+            icon: Bot,
+        },
         {
             name: "Settings",
             path: "/admin/settings",

@@ -33,6 +33,7 @@ import WalletTransactions from "./pages/WalletTransaction.jsx";
 import Membership from "./pages/Membership";
 
 import ProtectedRoute from "./components/auth/ProtectedRoute";
+import AIShoppingAssistant from "./pages/AIShoppingAssistant.jsx";
 
 function App() {
     return (
@@ -83,6 +84,11 @@ function App() {
                             <Route
                                 path="/wallet/transactions"
                                 element={<WalletTransactions />}
+                            />
+
+                            <Route
+                                path="/ai-assistant"
+                                element={<AIShoppingAssistant />}
                             />
 
                             {/* VIP Membership */}

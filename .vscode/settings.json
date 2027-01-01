@@ -1,0 +1,6 @@
+{
+    "tailwindCSS.experimental.configFile": {
+        "admin/src/index.css": "admin/src/**",
+        "user/src/index.css": "user/src/**"
+    }
+}

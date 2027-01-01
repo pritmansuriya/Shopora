@@ -26,6 +26,7 @@ import MembershipCustomers from "./pages/MembershipCustomers";
 import AdminLayout from "./layout/AdminLayout";
 
 import { Toaster } from "react-hot-toast";
+import AIManagment from "./pages/AIManagment";
 
 const ProtectedAdminLayout = () => (
     <AdminProtectedRoute>
@@ -122,6 +123,12 @@ const App = () => {
                         <Route 
                             path="membership/customers"
                             element={<MembershipCustomers />} 
+                        />
+
+                        {/* AI Shopping Assistant Managment  */}
+                        <Route
+                            path="ai-managment"
+                            element={<AIManagment />}
                         />
 
                         {/* Settings */}

@@ -201,7 +201,7 @@ const MembershipCustomers = () => {
                 <div className="mc-toolbar">
                     <div className="mc-search">
                         <Search size={17} />
-                        <input
+                        <input  
                             type="search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}

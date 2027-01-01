@@ -30,6 +30,8 @@ import pushRoutes from "./routes/pushRoutes.js";
 import membershipRoutes from "./routes/membershipRoutes.js";
 import adminMembershipRoutes from "./routes/adminMembershipRoutes.js";
 import { getUploadDirectory } from "./utils/uploadDirectory.js";
+import aiRoutes from "./routes/aiRoute.js";
+import adminAIRoute from "./routes/adminAIRoutes.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -260,6 +262,9 @@ app.use("/api/push", pushRoutes);
 
   app.use("/api/admin/membership", adminMembershipRoutes);
 
+  // AI SHOPPING ASSISTANT
+    app.use("/api/ai", aiRoutes);
+    app.use("/api/admin/ai", adminAIRoute);
 // ==========================================
 // API NOT FOUND
 // ==========================================
